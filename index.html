@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Found a Penguin</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Little 3D-printed penguins get hidden, found and carried around the world. See where they’ve been.">
+<meta name="theme-color" content="#0b2b3a">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<!-- only our own code runs here, and it can only talk to the places listed -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: https://tile.openstreetmap.org https://ylpgdjiucsserioafdas.supabase.co; connect-src 'self' https://ylpgdjiucsserioafdas.supabase.co; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="preload" href="fonts/figtree-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/fredoka-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs id="defs">
+<linearGradient id="night" x2="0" y2="1"><stop stop-color="#082433"/><stop offset="1" stop-color="#1d6273"/></linearGradient>
+<linearGradient id="au" x2="0" y2="1"><stop stop-color="#8fe3c4" stop-opacity="0"/><stop offset="1" stop-color="#8fe3c4" stop-opacity=".75"/></linearGradient>
+</defs></svg>
+<main class="phone" id="phone"><p class="net" id="net" role="status" hidden></p><div class="scr" id="app" tabindex="-1"></div><nav id="nav" aria-label="Main" hidden></nav></main>
+<noscript><p style="padding:24px">This game needs JavaScript turned on.</p></noscript>
+<script src="js/config.js"></script>
+<script src="js/start.js"></script>
+<script type="module" id="main" src="js/main.js"></script>
+</body>
+</html>

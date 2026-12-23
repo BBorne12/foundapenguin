@@ -1,0 +1,22 @@
+{
+  "id": "./",
+  "name": "Found a Penguin",
+  "short_name": "Penguins",
+  "description": "See where the penguins have been, and log where yours goes.",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0b2b3a",
+  "theme_color": "#0b2b3a",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
