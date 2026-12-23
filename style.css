@@ -224,3 +224,4 @@ nav{padding-bottom:calc(10px + env(safe-area-inset-bottom))}
 .pick{border:0;margin:0;padding:0}.pick legend{font-weight:700;padding:0;margin-top:18px}
 .ask .pick label.tick.box{margin-top:10px}
 .ask .pick{margin-top:16px}
+details#own{margin-top:14px}#own summary{font-weight:600;min-height:44px;display:flex;align-items:center;cursor:pointer;text-decoration:underline;text-underline-offset:3px}#own summary::-webkit-details-marker{display:none}#own p{margin-top:4px}

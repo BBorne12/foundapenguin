@@ -54,7 +54,7 @@ function mount(views) {
     const e = put('bigmap', { items, single: !!S.mapNum, paths: S.paths || !!S.mapNum, focus: S.focus, detail: S.mapNum ? x => x : x => { const d = page(x.num) && stops(x.num).find(y => y.id === x.id); return d && at(d); }, load: n => need('page:' + n) });
     if (!items.length) e.insertAdjacentHTML('beforeend', `<p class="pop plain">${S.mapWho === 'fol' && !f.size ? 'You’re not following anyone yet. Tap Follow on any penguin you like, and its travels will show up here.' : off() ? 'You’ll see the pins once you have signal.' : 'Loading…'}</p>`);
   }
-  if ($('#cam') && !stopCamera) stopCamera = phone.watch($('#cam'), read, why => { const e = $('#camsay'); if (e) e.textContent = why === 'reader' ? 'The scanner couldn’t load. Check your signal, then come back to this page.' : 'The camera is off. Check that this app is allowed to use it.'; });
+  if ($('#cam') && !stopCamera) stopCamera = phone.watch($('#cam'), read, why => { const e = $('#camsay'); if (e) e.textContent = why === 'reader' ? 'The scanner couldn’t load. Check your signal, then come back to this page.' : 'The camera is off. Check that this app is allowed to use it.'; if ($('#own')) $('#own').open = true; });
 }
 let flashing = 0;
 function flash(t) {
@@ -290,7 +290,7 @@ const look = num => { S.num = num; S.all = false; show('page'); };
 async function read(found) {
   const note = t => { const e = $('#camsay'); if (e) e.textContent = t; };
   if (!found) return note('That isn’t one of our stickers');
-  if (S.at === 'scan') return open(found);
+  if (['have', 'gotit', 'scan'].includes(S.at)) return open(found);
   const { num } = found, f = S.f;
   if (num === f.num) return note(`That’s ${who(num).name || 'penguin ' + num}. Try the other one`);
   if (f.met.some(m => m.num === num)) return note('You’ve already added that one');
