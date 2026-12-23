@@ -93,7 +93,7 @@ const flush = () => flushing ||= (async () => {
     try {
       const r = await rpc('hide', { p_client: h.client, p_num: h.num, p_key: h.key, p_lat: h.lat, p_lng: h.lng, p_accuracy: h.accuracy, p_at: h.at }); done();
       if (h.gone) await rpc('unhide', { p_id: r.id });
-      else { if (x) Object.assign(x, r, { text: 'Hidden here' }); placeName(h.lat, h.lng).then(p => { if (p && x) { x.text = `Hidden in ${esc(p.city)}`; drawJust(); } }); }
+      else { if (x) Object.assign(x, r, { text: 'Hidden here' }); placeName(h.lat, h.lng).then(p => { if (p && x) { x.text = `Hidden ${/^Near /.test(p.city) ? 'n' + esc(p.city).slice(1) : 'in ' + esc(p.city)}`; drawJust(); } }); }
     } catch (e) {
       if (e instanceof Later) break;
       if (e instanceof SignIn || e.message === 'not_admin') { trouble(e); break; }

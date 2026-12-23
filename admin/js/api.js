@@ -53,6 +53,6 @@ export const rpc = (fn, args = {}) => asBen('/rest/v1/rpc/adm_' + fn, { body: JS
 export const upload = (bucket, file, blob) => asBen(`/storage/v1/object/${bucket}/${file}`, { body: blob, type: blob.type, wait: 90000 });
 export const secretFile = path => asBen('/storage/v1/object/authenticated/' + path, { method: 'GET', raw: true });
 export const fileUrl = f => `${api}/storage/v1/object/public/${f.split('/').map(encodeURIComponent).join('/')}`;
-// looking up the town also fills it in on whatever was just hidden there
-export const placeName = (lat, lng) => ask('/functions/v1/helper', { body: JSON.stringify({ do: 'place', lat, lng }) }).then(r => r.body?.city ? r.body : null, () => null);
+// the name of the town, from our own list
+export const placeName = (lat, lng) => ask('/rest/v1/rpc/app_place', { body: JSON.stringify({ p_lat: lat, p_lng: lng }) }).then(r => r.body?.city ? r.body : null, () => null);
 export const tidy = () => ask('/functions/v1/helper', { body: '{"do":"tidy"}' }).catch(() => {});

@@ -32,9 +32,9 @@ export const fileUrl = f => `${api}/storage/v1/object/public/${f.split('/').map(
 // the name of the town. Never worth holding anything up for
 export async function placeName(lat, lng) {
   try {
-    const r = await fetch(api + '/functions/v1/helper', { method: 'POST', body: JSON.stringify({ do: 'place', lat, lng }), headers: { apikey: key, authorization: 'Bearer ' + key, 'content-type': 'application/json' } });
+    const r = await fetch(api + '/rest/v1/rpc/app_place', { method: 'POST', body: JSON.stringify({ p_lat: lat, p_lng: lng }), headers: { apikey: key, authorization: 'Bearer ' + key, 'content-type': 'application/json' } });
     const p = await r.json();
-    return p.city ? p : null;
+    return p?.city ? p : null;
   } catch { return null; }
 }
 export const tidy = () => fetch(api + '/functions/v1/helper', { method: 'POST', body: '{"do":"tidy"}', headers: { apikey: key, authorization: 'Bearer ' + key, 'content-type': 'application/json' } }).catch(() => {});
