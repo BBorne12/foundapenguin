@@ -6,7 +6,7 @@ import * as phone from './phone.js';
 import { drawStyles, esc } from './art.js';
 import { learnStyles } from './penguins.js';
 import { makeMap } from './map.js';
-import { S, V, N, both, msgWay, boxes, viewer, popCard, hiddenNow, strip, tabs, pebble, pengLink, folBtn, reported, dist } from './screens.js';
+import { S, V, N, both, msgWay, boxes, viewer, popCard, hiddenNow, strip, tabs, pebble, pengLink, folBtn, reported, dist, rough } from './screens.js';
 
 const $ = (q, e = document) => e.querySelector(q), app = $('#app'), nav = $('#nav'), root = $('#phone');
 const BROWSE = ['home', 'map', 'find', 'board', 'page', 'about', 'privacy'], TABS = ['home', 'map', 'find', 'board', 'page'];
@@ -129,7 +129,7 @@ function findSpot() {
 const drawBox = () => { const e = $('#spot'); if (e && boxes[S.at]) { e.outerHTML = boxes[S.at](); const t = $('#twice'), p = S.f.spot; if (t && p) t.hidden = !stops(S.f.num).some(x => x.mine && Date.now() - Date.parse(x.at) < 432e5 && dist(x, p) < .1); } };
 const lost = (f, why) => { if (S.at === 'noloc') { S.f.loc = { for: f, why, still: true }; again(); } else { step(); S.f.loc = { for: f, why }; show('noloc'); } return false; };
 // the spot for something about to be saved: what we found when the screen opened, or a fresh look if that was a while ago
-async function spotNow() { const p = await phone.locate(90000); keep('located', true); if (S.f.spot?.place && !p.place && dist(S.f.spot, p) < .2) p.place = S.f.spot.place; return p; }
+async function spotNow(age = 90000) { const p = await phone.locate(age); keep('located', true); if (S.f.spot?.place && !p.place && dist(S.f.spot, p) < .2) p.place = S.f.spot.place; return p; }
 
 /* ---------- what each button does before moving on ---------- */
 const N0 = () => S.f.num;
@@ -153,16 +153,19 @@ const SET = {
     S.f.named = true; S.f.name = ''; S.num = n; settled('name');
   },
   async place(n) {
-    let p; try { p = await spotNow(); } catch (why) { return lost('where', why); }
+    let p; try { p = await spotNow(S.at === 'noloc' && !S.f.roughOk ? 0 : 90000); } catch (why) { return lost('where', why); }
+    if (rough(p) && !S.f.roughOk) return lost('where', 'rough');
     mineToo();
     if (!S.f.stop) S.f.stop = await act.stop({ nums: [n], kind: S.f.how, ...spotFields(p) });
     S.f.note = ''; settled('noloc');
   },
+  placeRough(n) { S.f.roughOk = true; return SET.place(n); },
   async keepPhoto() { const { photo, stop } = S.f, t = val('note'); if (t) act.edit(stop, t); act.photo({ stop }, photo.buf); S.f.photo = null; S.f.note = ''; settled('photo'); },
   take(n) { const many = held().filter(p => p.num !== n).length; mineToo(); S.me = n; say(`${N(n)} is coming with you${many ? ' too' : ''}!`); },
   async hiding(n) { if (S.at === 'noloc') { if (!await retry('hide')) return false; } else S.f = { how: S.f.num === n ? S.f.how : '', taken: S.f.taken, scan: S.f.scan, num: n, note: '' }; findSpot(); },
   async hide(n) {
     let p; try { p = await spotNow(); } catch (why) { return lost('hide', why); }
+    if (rough(p)) return lost('hide', 'rough'); // Find would send people to the wrong place
     mineToo();
     const hide = await act.hide({ num: n, note: val('note'), ...spotFields(p) });
     if (S.f.photo) act.photo({ hide }, S.f.photo.buf);
@@ -231,7 +234,7 @@ const SET = {
   async near() { S.hid = 8; S.pick = ''; if (S.near) { S.near = null; return; } try { S.near = await phone.locate(); } catch (why) { return lost('find', why); } if (S.at === 'noloc') S.trail = []; },
   pick() { S.pick = mineOf(S.num)?.hide?.id; S.near = null; },
 };
-async function retry(f) { try { await phone.locate(0); S.trail.pop(); return true; } catch (why) { return lost(f, why); } }
+async function retry(f) { try { const p = await phone.locate(0); if (rough(p) && (f === 'hide' || S.f.loc?.why === 'rough')) return lost(f, 'rough'); S.trail.pop(); return true; } catch (why) { return lost(f, why); } }
 
 /* ---------- messages ---------- */
 // what they said yes to, by the question they were answering
@@ -373,6 +376,7 @@ document.addEventListener('click', async e => {
   }
   if (d.unmark) { await act.landmark(id(d.unmark), null); $('#flash')?.remove(); return again(); }
   if (d.unmet) { S.f.met = S.f.met.filter(m => m.num !== d.unmet); return again(); }
+  if ('rough' in d) return void lost(S.at, 'rough');
   if ('mailagain' in d) { await mailLink(S.f.mail); return again(); }
   if ('rm' in d) { S.rm = d.rm; return again(); }
   if (d.edit) { go('edit'); S.f = { num: S.num, stop: id(d.edit) }; return again(); }
