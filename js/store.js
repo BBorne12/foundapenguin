@@ -17,8 +17,13 @@ export async function openStore() {
     await reload();
   } catch { db = null; }
 }
-// another tab may have added or sent something
-export async function reload() { if (db) outbox = await done(db.transaction('outbox').objectStore('outbox').getAll()); }
+// another tab may have added or sent something. What was added or dropped here while we were reading isn't in that answer yet, so it still counts
+const saving = new Map(), dropped = new Set();
+export async function reload() {
+  if (!db) return;
+  const l = await done(db.transaction('outbox').objectStore('outbox').getAll());
+  outbox = [...l, ...[...saving.values()].filter(o => !l.some(x => x.id === o.id))].filter(o => !dropped.has(o.id)).sort((a, b) => a.id - b.id);
+}
 
 export function keep(k, v) {
   kv.set(k, v);
@@ -29,12 +34,12 @@ export function forget(k) { kv.delete(k); if (db) try { db.transaction('kv', 're
 let last = 0;
 export async function add(op) {
   op = { ...op, id: last = Math.max(last + 1, Date.now() * 10), at: op.at || new Date().toISOString() };
-  outbox.push(op);
-  if (db) { const t = db.transaction('outbox', 'readwrite'); t.objectStore('outbox').put(op); await finished(t); }
+  outbox.push(op); saving.set(op.id, op); // if it can't be stored, it stays here until it's sent
+  if (db) { const t = db.transaction('outbox', 'readwrite'); t.objectStore('outbox').put(op); await finished(t); saving.delete(op.id); }
   return op;
 }
 export async function drop(ids) {
-  ids = [ids].flat();
+  ids = [ids].flat(); ids.forEach(i => { dropped.add(i); saving.delete(i); });
   outbox = outbox.filter(o => !ids.includes(o.id));
   if (db) { const t = db.transaction('outbox', 'readwrite'); ids.forEach(i => t.objectStore('outbox').delete(i)); await finished(t); }
 }

@@ -25,7 +25,7 @@ export const introduce = meet;
 /* ---------- asking for things: show what we had, fetch what's new, say so if it's different ---------- */
 const asked = new Map();
 const ASK = {
-  me: () => rpc('me'), find: () => rpc('find'), map: () => rpc('map'), board: () => rpc('board'),
+  me: () => rpc('me'), find: () => rpc('find'), map: () => rpc('map'), fols: () => rpc('follows'), board: () => rpc('board'),
   'feed:all': () => rpc('feed', { p_limit: 20 }), 'feed:fol': () => rpc('feed', { p_limit: 20, p_following: true }),
 };
 export function wakeUp() { for (const v of kv.values()) if (v && typeof v === 'object') learn(v); }

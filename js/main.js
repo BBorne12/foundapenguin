@@ -9,7 +9,7 @@ import { makeMap } from './map.js';
 import { S, V, N, both, msgWay, boxes, viewer, popCard, hiddenNow, strip, tabs, pebble, pengLink, folBtn, reported, dist, rough } from './screens.js';
 
 const $ = (q, e = document) => e.querySelector(q), app = $('#app'), nav = $('#nav'), root = $('#phone');
-const BROWSE = ['home', 'map', 'find', 'board', 'page', 'about', 'privacy'], TABS = ['home', 'map', 'find', 'board', 'page'];
+const BROWSE = ['home', 'map', 'find', 'board', 'page', 'about', 'privacy', 'fols'], TABS = ['home', 'map', 'find', 'board', 'page'];
 
 /* ---------- drawing the screen ---------- */
 let maps = {}, next = '', stopCamera = null;
@@ -21,7 +21,7 @@ function render(top, views = {}) {
   if (S.me && !mineOf(S.me)) S.me = '';
   if (!S.me || (S.at === 'home' && !mineOf(S.me)?.has)) S.me = held()[0]?.num || me().mine[0]?.num || '';
   app.innerHTML = V[S.at]();
-  const show = [...TABS, 'about'].includes(S.at) && !(S.at === 'about' && S.trail.at(-1)?.at !== 'home');
+  const show = [...TABS, 'about', 'fols'].includes(S.at) && !(S.at === 'about' && S.trail.at(-1)?.at !== 'home');
   nav.hidden = !show; if (show) nav.innerHTML = tabs();
   mount(views);
   app.scrollTop = top;
@@ -33,6 +33,7 @@ function show(v, top = 0) {
   $('#flash')?.remove(); stopCamera?.(); stopCamera = null;
   if (S.at === 'install' && v !== 'install') clean();
   if (S.at === 'page' && (v !== 'page')) S.rm = '';
+  if (v !== S.at) S.fols = [];
   S.at = v; S.toast = next; next = '';
   render(top);
   app.focus({ preventScroll: true });
@@ -40,7 +41,7 @@ function show(v, top = 0) {
 }
 // the same screen again, keeping your place on it
 function again() { if (next) { S.toast = next; next = ''; } const views = Object.fromEntries(Object.entries(maps).map(([k, m]) => [k, m.view()])); render(app.scrollTop, views); }
-const WANT = { home: () => ['me', S.who === 'fol' ? 'feed:fol' : 'feed:all'], map: () => S.mapNum ? ['page:' + S.mapNum] : ['map', 'board'], find: () => ['find'], board: () => ['board', 'find'], page: () => ['page:' + S.num], about: () => ['feed:all'], edit: () => ['page:' + S.f.num], log: () => ['page:' + S.f.num] };
+const WANT = { home: () => ['me', ...(S.who === 'fol' ? ['feed:fol', 'fols'] : ['feed:all'])], fols: () => ['me', 'fols'], map: () => S.mapNum ? ['page:' + S.mapNum] : ['map', 'board'], find: () => ['find'], board: () => ['board', 'find'], page: () => ['page:' + S.num], about: () => ['feed:all'], edit: () => ['page:' + S.f.num], log: () => ['page:' + S.f.num] };
 const ask = () => (WANT[S.at]?.() || []).forEach(k => need(k));
 
 function mount(views) {
@@ -232,7 +233,7 @@ const SET = {
   meetLater() { const r = kv.get('later'); forget('later'); open(r); return false; },
   retry() { open({ num: S.f.num, key: S.f.key }); return false; },
   async near() { S.hid = 8; S.pick = ''; if (S.near) { S.near = null; return; } try { S.near = await phone.locate(); } catch (why) { return lost('find', why); } if (S.at === 'noloc') S.trail = []; },
-  pick() { S.pick = mineOf(S.num)?.hide?.id; S.near = null; },
+  pick() { S.pick = mineOf(S.num)?.hide?.id ?? page(S.num)?.hidden?.id; S.near = null; },
 };
 async function retry(f) { try { const p = await phone.locate(0); if (rough(p) && (f === 'hide' || S.f.loc?.why === 'rough')) return lost(f, 'rough'); S.trail.pop(); return true; } catch (why) { return lost(f, why); } }
 
