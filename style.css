@@ -94,6 +94,9 @@ h2.sec+.chips{margin-top:12px}
 .faces button{flex:none;width:78px;padding:4px 2px;text-align:center}.faces svg{width:56px;height:56px;display:block;margin:0 auto 3px}
 .faces span{display:block;font-size:14px;font-weight:600;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fols{list-style:none;margin:8px 0 0;padding:0}.fols li{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #1d5066}
+.two a{display:grid;place-items:center;border-radius:25px;font-weight:700;font-size:17px;min-height:50px;background:var(--card);color:#fff;text-decoration:none}.two a:only-child{grid-column:1/-1}
+.pop .both{display:flex;gap:18px;flex-wrap:wrap}
+.code{display:block;font:600 34px/1.3 Fredoka,sans-serif;letter-spacing:2px}#code{text-transform:uppercase;letter-spacing:2px}#code~.opt{text-align:center}
 /* one penguin */
 .hero{position:relative}.hero>svg{width:100%;height:auto}
 .hero .who2{position:absolute;left:20px;top:26px;max-width:58%}
@@ -223,9 +226,9 @@ nav{padding-bottom:calc(10px + env(safe-area-inset-bottom))}
 .none p{margin:0}
 
 /* landmarks */
-.mark{display:flex;align-items:center;gap:7px;font-weight:700;font-size:17px;line-height:1.3;color:var(--ice);overflow-wrap:anywhere}
+.mark{min-height:36px;text-align:left;padding:0;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px;display:flex;align-items:center;gap:7px;font-weight:700;font-size:17px;line-height:1.3;color:var(--ice);overflow-wrap:anywhere}
 .mark svg{width:20px;height:20px;flex:none}
-.post .mark{padding:0 16px 10px}.stop .mark{margin-top:6px}.pop .mark{color:var(--night);font-size:16px;margin-top:4px}
+.post .mark{padding:4px 16px 12px}.stop .mark{margin-top:6px}.pop .mark{color:var(--night);font-size:16px;margin-top:4px}
 .mk .row{flex-direction:column}
 .flag{display:grid;place-items:center;width:46px;height:46px;border-radius:50%;background:var(--deep);color:var(--ice)}.rank .flag svg{width:24px;height:24px}
 .pick{border:0;margin:0;padding:0}.pick legend{font-weight:700;padding:0;margin-top:18px}

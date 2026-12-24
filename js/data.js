@@ -25,7 +25,7 @@ export const introduce = meet;
 /* ---------- asking for things: show what we had, fetch what's new, say so if it's different ---------- */
 const asked = new Map();
 const ASK = {
-  me: () => rpc('me'), find: () => rpc('find'), map: () => rpc('map'), fols: () => rpc('follows'), board: () => rpc('board'),
+  me: () => rpc('me'), find: () => rpc('find'), map: () => rpc('map'), fols: () => rpc('follows'), marks: () => rpc('landmarks'), board: () => rpc('board'),
   'feed:all': () => rpc('feed', { p_limit: 20 }), 'feed:fol': () => rpc('feed', { p_limit: 20, p_following: true }),
 };
 export function wakeUp() { for (const v of kv.values()) if (v && typeof v === 'object') learn(v); }
@@ -33,10 +33,10 @@ export async function need(k, fresh = 20000) {
   if (asked.get(k) > Date.now() - fresh) return kv.get(k);
   asked.set(k, Date.now());
   try {
-    const v = await (ASK[k] || (() => rpc('page', { p_num: k.slice(5) })))();
+    const v = await (ASK[k] || (k.startsWith('spot:') ? () => rpc('spot', { p_id: +k.slice(5) }) : () => rpc('page', { p_num: k.slice(5) })))();
     const same = JSON.stringify(v) === JSON.stringify(kv.get(k)) && kv.has(k);
     if (!same) { learn(v); keep(k, v); if (k === 'feed:all' || k === 'feed:fol') older[k] = null; tick(); events.changed(k); }
-    if (k.startsWith('page') || k.startsWith('feed')) nameTowns(v?.stops || v || []);
+    if (/^(page|feed|spot)/.test(k)) nameTowns(v?.stops || v || []);
     return v;
   } catch (e) { if (!(e instanceof Later || e instanceof No)) console.error(e); asked.delete(k); if (!kv.has(k)) events.changed(k); return kv.get(k); }
 }
@@ -187,7 +187,8 @@ const touch = (list, num) => {
   }).sort((a, b) => a.at < b.at ? 1 : a.at > b.at ? -1 : 0);
 };
 export const page = num => kv.get('page:' + num);
-export const stops = num => touch(page(num)?.stops || [], num);
+// a penguin's stops, or everyone's at one landmark: 'spot:12'
+export const stops = num => String(num).startsWith('spot:') ? touch(kv.get(num)?.stops || []).filter(x => x.landmark?.id === +num.slice(5)) : touch(page(num)?.stops || [], num);
 export function feed(following) {
   const k = following ? 'feed:fol' : 'feed:all', f = me().follows, l = [...(kv.get(k) || []), ...(older[k]?.list || [])];
   if (!following) return touch(l);

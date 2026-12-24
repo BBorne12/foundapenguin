@@ -9,7 +9,7 @@ import { makeMap } from './map.js';
 import { S, V, N, both, msgWay, boxes, viewer, popCard, hiddenNow, strip, tabs, pebble, pengLink, folBtn, reported, dist, rough } from './screens.js';
 
 const $ = (q, e = document) => e.querySelector(q), app = $('#app'), nav = $('#nav'), root = $('#phone');
-const BROWSE = ['home', 'map', 'find', 'board', 'page', 'about', 'privacy', 'fols'], TABS = ['home', 'map', 'find', 'board', 'page'];
+const BROWSE = ['home', 'map', 'find', 'board', 'page', 'about', 'privacy', 'fols', 'spot'], TABS = ['home', 'map', 'find', 'board', 'page'];
 
 /* ---------- drawing the screen ---------- */
 let maps = {}, next = '', stopCamera = null;
@@ -21,7 +21,7 @@ function render(top, views = {}) {
   if (S.me && !mineOf(S.me)) S.me = '';
   if (!S.me || (S.at === 'home' && !mineOf(S.me)?.has)) S.me = held()[0]?.num || me().mine[0]?.num || '';
   app.innerHTML = V[S.at]();
-  const show = [...TABS, 'about', 'fols'].includes(S.at) && !(S.at === 'about' && S.trail.at(-1)?.at !== 'home');
+  const show = [...TABS, 'about', 'fols', 'spot'].includes(S.at) && !(S.at === 'about' && S.trail.at(-1)?.at !== 'home');
   nav.hidden = !show; if (show) nav.innerHTML = tabs();
   mount(views);
   app.scrollTop = top;
@@ -41,7 +41,7 @@ function show(v, top = 0) {
 }
 // the same screen again, keeping your place on it
 function again() { if (next) { S.toast = next; next = ''; } const views = Object.fromEntries(Object.entries(maps).map(([k, m]) => [k, m.view()])); render(app.scrollTop, views); }
-const WANT = { home: () => ['me', ...(S.who === 'fol' ? ['feed:fol', 'fols'] : ['feed:all'])], fols: () => ['me', 'fols'], map: () => S.mapNum ? ['page:' + S.mapNum] : ['map', 'board'], find: () => ['find'], board: () => ['board', 'find'], page: () => ['page:' + S.num], about: () => ['feed:all'], edit: () => ['page:' + S.f.num], log: () => ['page:' + S.f.num] };
+const WANT = { home: () => ['me', ...(S.who === 'fol' ? ['feed:fol', 'fols'] : ['feed:all'])], fols: () => ['me', 'fols'], spot: () => ['spot:' + S.spot], map: () => S.mapNum ? ['page:' + S.mapNum] : ['map', 'board'], find: () => ['find'], board: () => ['board', 'find', 'marks'], page: () => ['page:' + S.num], about: () => ['feed:all'], edit: () => ['page:' + S.f.num], log: () => ['page:' + S.f.num] };
 const ask = () => (WANT[S.at]?.() || []).forEach(k => need(k));
 
 function mount(views) {
@@ -49,6 +49,7 @@ function mount(views) {
   const put = (id, o) => { const e = $('#' + id); if (e) maps[id] = makeMap(e, { nameOf, card: popCard, detail: x => x, load: async () => {}, view: views[id], ...o }); return e; };
   const at = x => ({ ...x, ll: [x.lng, x.lat] });
   if ($('#pagemap')) put('pagemap', { items: stops(S.num).map(at), single: true, paths: true });
+  if ($('#spotmap')) { const l = stops('spot:' + S.spot).filter(x => !reported(x)).map(at); if (l.length) put('spotmap', { items: l }); }
   if ($('#findmap')) { const l = hiddenNow(), e = put('findmap', { items: l, focus: S.pick, you: S.near && [S.near.lng, S.near.lat], fit: S.near ? l.slice(0, 3) : null }); if (!l.length) e.insertAdjacentHTML('beforeend', '<p class="pop plain">None were hidden in that time.</p>'); }
   if ($('#bigmap')) {
     const f = me().follows, items = S.mapNum ? stops(S.mapNum).map(at) : (kv.get('map') || []).filter(x => S.mapWho === 'all' || f.has(x[1])).map(([id, num, lng, lat]) => ({ id, num, ll: [lng, lat] })).reverse();
@@ -83,13 +84,13 @@ let wasOff = false;
 net.onchange = () => { if (off()) wasOff = true; quietly(); if (net.bad === '') { stale(); ask(); flush(); } };
 
 /* ---------- going somewhere, and coming back ---------- */
-const step = () => { S.trail.push({ at: S.at, f: S.f, num: S.num, all: S.all, mapNum: S.mapNum, focus: S.focus, top: app.scrollTop }); S.f = { ...S.f }; };
+const step = () => { S.trail.push({ at: S.at, f: S.f, num: S.num, all: S.all, mapNum: S.mapNum, focus: S.focus, spot: S.spot, top: app.scrollTop }); S.f = { ...S.f }; };
 const go = v => { step(); show(v); };
 function back() {
   if ($('.view')) return shut();
   const p = S.trail.pop();
   if (!p) { if (S.at !== 'home') show('home'); return; }
-  Object.assign(S, { num: p.num, all: p.all, mapNum: p.mapNum, focus: p.focus, rm: '' });
+  Object.assign(S, { num: p.num, all: p.all, mapNum: p.mapNum, focus: p.focus, spot: p.spot, rm: '' });
   S.f = p.f; show(p.at, p.top);
 }
 // the phone's own Back button does the same as ours
@@ -233,6 +234,22 @@ const SET = {
   meetLater() { const r = kv.get('later'); forget('later'); open(r); return false; },
   retry() { open({ num: S.f.num, key: S.f.key }); return false; },
   async near() { S.hid = 8; S.pick = ''; if (S.near) { S.near = null; return; } try { S.near = await phone.locate(); } catch (why) { return lost('find', why); } if (S.at === 'noloc') S.trail = []; },
+  noMove() { keep('noMove', true); },
+  async moveCode() {
+    if (off()) { S.f.oops = 'You’ll need signal for this.'; return; }
+    try { S.f.code = await rpc('move'); S.f.oops = ''; } catch (e) { S.f.oops = e.message === 'slow_down' ? 'That’s a lot of codes. Wait an hour, then try again.' : 'That didn’t work. Try again in a minute.'; }
+  },
+  async moveUse() {
+    const c = val('code').replace(/[^0-9a-z]/gi, ''); S.f.typed = val('code');
+    if (c.length !== 8) return fail('code', 'The code has 8 letters and numbers.');
+    if (off()) return fail('code', 'You’ll need signal for this.');
+    await flush(); // anything saved here goes along too
+    let r; try { r = await rpc('move_use', { p_code: c }); } catch (e) { return fail('code', e.message === 'slow_down' ? 'That’s a lot of tries. Wait an hour, then try again.' : 'That didn’t work. Try again in a minute.'); }
+    if (!r.ok) return fail('code', r.why === 'same' ? 'That’s this phone’s own code. Type it on the other one.' : 'That code didn’t work. Check it, or get a new one on the other phone.');
+    keep('noMove', true); stale(); await need('me', 0);
+    if (kv.get('push') && me().messages?.way === 'phone') { const p = await phone.subscribed().catch(() => null); if (!p || await phone.fingerprint(p.endpoint) !== me().messages.mark) { forget('push'); forget('pushMark'); } } S.f = {}; S.me = ''; S.num = '';
+    say(me().mine.length || me().follows.size ? 'Your penguins are here too now.' : 'The two are joined up now.');
+  },
   pick() { S.pick = mineOf(S.num)?.hide?.id ?? page(S.num)?.hidden?.id; S.near = null; },
 };
 async function retry(f) { try { const p = await phone.locate(0); if (rough(p) && (f === 'hide' || S.f.loc?.why === 'rough')) return lost(f, 'rough'); S.trail.pop(); return true; } catch (why) { return lost(f, why); } }
@@ -244,7 +261,7 @@ async function turnOn(more = {}) {
   const sorry = t => { S.f.oops = t; again(); return false; };
   if (off()) return sorry('You’ll need signal to turn on notifications.');
   let push; try { push = await phone.subscribe(window.PENGUINS.push); } catch (e) { return sorry(phone.canNotify() === 'blocked' ? '' : 'Your phone didn’t turn them on. Try again, or use email.'); }
-  S.f.oops = ''; keep('push', true);
+  S.f.oops = ''; keep('push', true); forget('pushMark');
   act.messages({ way: 'phone', push, tz: phone.zone(), ...more }); return true;
 }
 // browsers sometimes change their delivery address, or lose it. Check now and then, and follow the person's clock when they travel
@@ -253,9 +270,13 @@ async function checkMessages() {
   if (c && c.way !== 'wait' && z && c.tz !== z) act.messages({ tz: z, quiet: true });
   if (c) keep('boxes', { reminders: c.reminders, weekly: c.weekly });
   if (!kv.get('push') || (c && c.way !== 'phone')) return;
+  // two phones can share one memory, but messages go to one of them. If the other took over, this one stops trying
+  if (c && kv.get('pushMark') && c.mark !== kv.get('pushMark')) { forget('push'); forget('pushMark'); return; }
   let p; try { p = await phone.subscribed(); } catch { return; }
   if (!p) { if (c) { act.messages({ way: 'off', quiet: true }); forget('push'); } return; }
-  if (await phone.fingerprint(p.endpoint) !== c?.mark) act.messages({ way: 'phone', push: p, tz: z, quiet: true, ...(c ? {} : kv.get('boxes')) });
+  const now = await phone.fingerprint(p.endpoint);
+  if (now === c?.mark) { if (kv.get('pushMark') !== now) keep('pushMark', now); return; }
+  forget('pushMark'); act.messages({ way: 'phone', push: p, tz: z, quiet: true, ...(c ? {} : kv.get('boxes')) });
 }
 async function mailLink(link, change = {}) {
   let r = null; try { r = await rpc('mail', { p_code: link.code, p_do: link.do, ...change }); } catch {}
@@ -358,7 +379,7 @@ document.addEventListener('click', async e => {
   }
   if (d.peb) {
     const s = id(d.peb), on = !me().pebbled.has(s); await act.pebble(s, on);
-    const x = { ...([...stops(d.n), ...feed(), ...feed(true)].find(x => x.id === s) || { id: s, num: d.n, pebbles: 0 }) };
+    const x = { ...([...stops(d.n), ...feed(), ...feed(true), ...stops('spot:' + S.spot)].find(x => x.id === s) || { id: s, num: d.n, pebbles: 0 }) };
     document.querySelectorAll(`[data-peb="${d.peb}"]`).forEach(n => { n.outerHTML = pebble(x); });
     if (on && !kv.get('pebbled')) { keep('pebbled', true); flash(`${N(d.n)} got your pebble! It’s how you say you like a stop.`); }
     return;
@@ -386,15 +407,16 @@ document.addEventListener('click', async e => {
   if ('all' in d) { S.all = true; return again(); }
   if ('note' in d) { const t = `Meet ${who(S.f.num).name || 'penguin ' + S.f.num}! Scan the sticker on the bottom to see its travels and add your own.`; b.textContent = await phone.copy(t) ? 'Note copied' : 'Here’s the note:'; b.insertAdjacentHTML('afterend', `<span style="display:block;font-size:16px">“${esc(t)}”</span>`); return; }
   if ('share' in d) { const t = await phone.share(document.title = nameTitle(S.num), `${location.origin}${location.pathname}?see=${S.num}`); document.title = 'Found a Penguin'; if (t) flash(esc(t)); return; }
-  if (d.view) { const all = S.at === 'home' || S.at === 'about' ? feed(S.at === 'home' && S.who === 'fol') : stops(d.n); vl = all.filter(x => x.photo && !reported(x)); vi = Math.max(0, vl.findIndex(x => String(x.id) === d.view)); if (vl.length) drawView(); return; }
+  if (d.view) { const all = S.at === 'home' || S.at === 'about' ? feed(S.at === 'home' && S.who === 'fol') : S.at === 'spot' ? stops('spot:' + S.spot) : stops(d.n); vl = all.filter(x => x.photo && !reported(x)); vi = Math.max(0, vl.findIndex(x => String(x.id) === d.view)); if (vl.length) drawView(); return; }
   if (d.onmap || d.full) { step(); S.mapNum = d.n || d.full; S.focus = d.onmap ? id(d.onmap) : 0; return show('map'); }
   if (d.peng) { shut(); step(); return look(d.peng); }
+  if (d.spot) { shut(); if (S.at === 'spot' && S.spot === d.spot) return; step(); S.spot = d.spot; S.seen = 10; return show('spot'); }
   if ('install' in d) { if (await phone.install()) { say('The game is on your home screen.'); S.trail = []; show('home'); } return; }
   if ('camera' in d) { try { const p = await phone.takePhoto(); if (p) { S.f.photo = p; again(); } } catch { flash('That photo didn’t work. Please try again.'); } return; }
   if (!d.go) return;
 
   // answer first, then move. The button waits while the phone finds the spot
-  const from = S.at, n = focused(b), here = { at: S.at, f: { ...S.f }, num: S.num, all: S.all, mapNum: S.mapNum, focus: S.focus, top: app.scrollTop };
+  const from = S.at, n = focused(b), here = { at: S.at, f: { ...S.f }, num: S.num, all: S.all, mapNum: S.mapNum, focus: S.focus, spot: S.spot, top: app.scrollTop };
   if (d.set) {
     const text = b.innerHTML, slow = setTimeout(() => { if (['place', 'stop', 'hide', 'near', 'log', 'hiding', 'remember'].includes(d.set)) b.textContent = 'Finding this spot…'; }, 250);
     d.busy = 1;

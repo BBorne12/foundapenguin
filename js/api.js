@@ -24,7 +24,7 @@ async function send(path, body, type = 'application/json', wait = 15000) {
   return j;
 }
 
-const OPEN = ['find', 'map', 'board', 'mail', 'styles']; // the same for everyone, so they don't ask which phone it is
+const OPEN = ['find', 'map', 'board', 'landmarks', 'mail', 'styles']; // the same for everyone, so they don't ask which phone it is
 export const rpc = (fn, args = {}) => send('/rest/v1/rpc/app_' + fn, JSON.stringify(OPEN.includes(fn) ? args : { p_token: token(), ...args }));
 export const upload = (where, bytes) => send(`/storage/v1/object/${where.bucket}/${where.file}`, new Blob([bytes], { type: 'image/jpeg' }), 'image/jpeg', 90000);
 export const fileUrl = f => `${api}/storage/v1/object/public/${f.split('/').map(encodeURIComponent).join('/')}`;
