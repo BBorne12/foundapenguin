@@ -17,10 +17,11 @@ export const locate = (fresh = 60000) => last && Date.now() - last.time < fresh 
     e => no(e.code === 1 ? 'denied' : 'lost'), { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
 });
 
-/* ---------- photos: straight from the camera, made smaller, with the hidden location taken out ---------- */
-export const takePhoto = () => new Promise((ok, no) => {
+/* ---------- photos: from the camera or the phone's own album, made smaller, with the hidden location taken out ---------- */
+// or one already on the phone, when pick is true
+export const takePhoto = pick => new Promise((ok, no) => {
   const i = Object.assign(document.createElement('input'), { type: 'file', accept: 'image/*' });
-  i.setAttribute('capture', 'environment');
+  if (!pick) i.setAttribute('capture', 'environment');
   i.style.display = 'none';
   document.body.append(i); // some iPhones forget the answer if it isn't on the page
   i.onchange = async () => { i.remove(); try { ok(i.files[0] ? await shrink(i.files[0]) : null); } catch (e) { no(e); } };

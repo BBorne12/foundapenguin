@@ -235,3 +235,8 @@ nav{padding-bottom:calc(10px + env(safe-area-inset-bottom))}
 .ask .pick label.tick.box{margin-top:10px}
 .ask .pick{margin-top:16px}
 details#own{margin-top:14px}#own summary{font-weight:600;min-height:44px;display:flex;align-items:center;cursor:pointer;text-decoration:underline;text-underline-offset:3px}#own summary::-webkit-details-marker{display:none}#own p{margin-top:4px}
+.pair{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 14px;margin-top:4px}
+.view .small{display:flex;justify-content:space-between;align-items:center}.view .small .rep{margin-left:auto}.view .small .link{padding:0 4px}
+.zoom button:disabled{opacity:.5}
+.keep{margin:4px 0 0;padding-left:20px}.keep li{margin-top:4px}
+.stop .acts{gap:6px}.stop .acts .link{padding:0 6px}.stop .acts .peb{padding-left:13px;padding-right:13px}

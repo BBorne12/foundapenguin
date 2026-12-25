@@ -37,4 +37,5 @@ export async function placeName(lat, lng) {
     return p?.city ? p : null;
   } catch { return null; }
 }
-export const tidy = () => fetch(api + '/functions/v1/helper', { method: 'POST', body: '{"do":"tidy"}', headers: { apikey: key, authorization: 'Bearer ' + key, 'content-type': 'application/json' } }).catch(() => {});
+// tidy: delete the files of removed photos. codes: send the code someone just asked for
+export const tidy = (what = 'tidy') => fetch(api + '/functions/v1/helper', { method: 'POST', body: JSON.stringify({ do: what }), headers: { apikey: key, authorization: 'Bearer ' + key, 'content-type': 'application/json' } }).catch(() => {});

@@ -140,14 +140,14 @@ const DO = {
     const c = m.messages, flags = { reminders: o.reminders ?? c?.reminders ?? false, weekly: o.weekly ?? c?.weekly ?? false };
     if (o.way === 'off') m.messages = null;
     else if (!o.way || (o.way === 'wait' && c)) { if (c) m.messages = { ...c, ...flags }; }
-    else m.messages = { ...c, ...flags, way: o.way, email: o.email || null, confirmed: o.way === 'phone' || (c?.way === 'email' && c.confirmed && c.email?.toLowerCase() === o.email?.toLowerCase()) };
+    else m.messages = { ...c, ...flags, way: o.way, email: o.email || null, confirmed: o.way === 'phone' || (m.account && m.account.toLowerCase() === o.email?.toLowerCase()) || (c?.way === 'email' && c.confirmed && c.email?.toLowerCase() === o.email?.toLowerCase()) };
   },
 };
 export function me() {
   if (cache?.version === version) return cache.m;
   const b = kv.get('me') || {};
   const m = {
-    mine: (b.mine || []).map(x => ({ ...x })), follows: new Set(b.follows), pebbled: new Set(b.pebbled), news: b.news || [], asks: b.asks || [], messages: b.messages || null,
+    mine: (b.mine || []).map(x => ({ ...x })), follows: new Set(b.follows), pebbled: new Set(b.pebbled), news: b.news || [], asks: b.asks || [], messages: b.messages || null, account: b.account || null,
     looked: new Map((b.looked || []).map(l => [l.hide, l.seen])),
     reported: new Set((b.reported || []).map(r => repKey({ ...r, stop: r.entry }))),
   };

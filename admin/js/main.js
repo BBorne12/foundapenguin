@@ -9,13 +9,14 @@ import { LAYOUT, drawLabel } from './labels.js';
 
 const $ = q => document.querySelector(q), m = $('#m'), nav = $('nav'), val = id => $('#' + id).value.trim();
 const NAV = [['today', 'Today'], ['scan', 'Scan'], ['penguins', 'Penguins'], ['labels', 'Labels'], ['styles', 'Styles']];
-const TAB = { report: 'today', done: 'today', inbox: 'today', letter: 'today', places: 'today', ready: 'labels', make: 'styles', photo: 'styles' };
+const TAB = { report: 'today', done: 'today', inbox: 'today', letter: 'today', places: 'today', photos: 'today', ready: 'labels', make: 'styles', photo: 'styles' };
 nav.innerHTML = '<b>Penguin admin</b>' + NAV.map(([v, t]) => `<button data-go="${v}">${t}</button>`).join('');
 
 /* ---------- getting things ---------- */
 const ASK = {
   home: async () => { const h = await rpc('home'); const s = await Promise.race([phone.subscribed().catch(() => null), new Promise(ok => setTimeout(ok, 1500, null))]); h.here = !!s && h.phones.includes(await phone.fingerprint(s.endpoint)); return h; },
   feed: async () => { const l = await rpc('activity', { p_kind: S.feed || null }); D.feedMore = l.length === 30; return l; },
+  photos: async () => { const l = await rpc('photos', { p_limit: Math.min(100, Math.max(24, D.photos?.length || 0)) }); D.photosMore = l.length >= 24; return l; },
   reports: () => rpc('reports'), letters: () => rpc('letters'), penguins: () => rpc('penguins'), page: () => rpc('page', { p_num: S.num }), hides: () => rpc('hides'), places: () => rpc('places'),
   styles: async () => {
     const s = await rpc('styles');
@@ -24,7 +25,7 @@ const ASK = {
     return s;
   },
 };
-const WANT = { today: ['home', 'feed'], report: ['reports'], done: ['reports'], inbox: ['letters'], letter: ['letters'], places: ['places'], labels: ['home', 'styles'], styles: ['styles'], make: ['styles'] };
+const WANT = { today: ['home', 'feed'], report: ['reports'], done: ['reports'], inbox: ['letters'], letter: ['letters'], places: ['places'], photos: ['photos'], labels: ['home', 'styles'], styles: ['styles'], make: ['styles'] };
 const wanted = () => S.v === 'scan' ? S.mode === 'map' ? ['hides', 'styles'] : ['styles'] : S.v === 'penguins' ? S.num ? ['page', 'styles'] : ['penguins', 'styles'] : WANT[S.v] || [];
 let turn = 0;
 async function load(keys = wanted()) {
@@ -165,6 +166,7 @@ const DO = {
   peng(b) { go('penguins', { num: b.dataset.v }); },
   // today
   async older() { const l = await rpc('activity', { p_kind: S.feed || null, p_before: D.feed.at(-1).at }); D.feed.push(...l); D.feedMore = l.length === 30; draw(true); },
+  async olderpics() { const l = await rpc('photos', { p_before: D.photos.at(-1).at, p_limit: 24 }); D.photos.push(...l); D.photosMore = l.length === 24; draw(true); },
   async stray(b) { const x = D.home.strays[b.dataset.i]; await rpc('stray', { p_num: x.num, p_key: x.key, p_add: !!b.dataset.v }); tell(b.dataset.v ? `Penguin ${x.num} is added. Its sticker works now.` : 'Ignored.'); await again('home'); },
   async alertson() { let s; try { s = await phone.subscribe(window.PENGUINS.push); } catch (e) { tell(Notification.permission === 'denied' ? 'Alerts are blocked for this app. Allow notifications in your device’s settings.' : 'Alerts couldn’t be turned on. Try again.', { bad: true }); return draw(true); } await rpc('phone', { p_push: s, p_tz: phone.zone() }); tell('Alerts are on for this device.'); await again('home'); },
   async alertsoff() { const s = await phone.subscribed(); if (s) await rpc('phone_off', { p_endpoint: s.endpoint }); await phone.unsubscribe(); tell('Alerts are off on this device.'); await again('home'); },
@@ -205,7 +207,7 @@ const DO = {
   more() { S.more += 30; draw(true); }, shown() { S.shown += 100; $('#plist').innerHTML = pengList(); },
   // one penguin
   async rename() { const old = D.page.name, r = await rpc('name', { p_num: S.num, p_name: val('pn') }), num = S.num; tell(r.name ? 'Name saved.' : 'Name removed.', { undo: undoing(() => rpc('name', { p_num: num, p_name: old || '' })) }); $('#pn').blur(); await again('page'); },
-  async toggle(b) { const { what, id, v } = b.dataset; await rpc('show', { p_what: what, p_id: +id, p_on: !!v }); const w = { stop: 'stop', photo: 'photo', hint: 'hint' }[what]; tell(v ? `Players can see that ${w} again.` : `${w[0].toUpperCase() + w.slice(1)} hidden. You can show it again any time.`); await again('page'); },
+  async toggle(b) { const { what, id, v } = b.dataset; await rpc('show', { p_what: what, p_id: +id, p_on: !!v }); const w = { stop: 'stop', photo: 'photo', hint: S.v === 'photos' ? 'photo and its hint' : 'hint' }[what]; tell(v ? `Players can see that ${w} again.` : `${w[0].toUpperCase() + w.slice(1)} hidden. You can show it again any time.`); if (S.v !== 'photos') return again('page'); D.photos.filter(x => x.what === what && x.id === +id).forEach(x => { x.hidden = !v; }); draw(true); },
   async again1() { S.lab = 'again'; S.from = S.to = +S.num; build(await rpc('labels', { p_from: +S.num, p_to: +S.num }), true); },
   // labels
   async make() { if (!goodQty()) { $('#lerr').hidden = false; return; } const r = await rpc('make', { p_count: S.qty, p_style: S.labStyle || null }); build(await rpc('labels', { p_from: r.from, p_to: r.to }), false); },
@@ -272,7 +274,7 @@ function open(search) {
   const q = new URLSearchParams(search), num = /^\d{1,6}$/.test(q.get('see') || '') ? q.get('see').padStart(3, '0') : '';
   if (num) return go('penguins', { num }); const v = q.get('go'); quiet();
   if (v === 'letter' && +q.get('id')) { go('letter', { id: +q.get('id') }); return rpc('letter', { p_id: +q.get('id'), p_do: 'read' }).catch(trouble); }
-  go(['report', 'inbox', 'scan', 'penguins', 'labels', 'styles', 'places'].includes(v) ? v : 'today');
+  go(['report', 'inbox', 'scan', 'penguins', 'labels', 'styles', 'places', 'photos'].includes(v) ? v : 'today');
 }
 let first = location.search;
 function start() { history.replaceState({ v: 'today', num: '', id: 0 }, '', location.pathname); if (!signedIn()) { S.v = 'signin'; return draw(); } const q = first; first = ''; if (q) { S.v = 'today'; open(q); } else go('today', {}, 'replace'); if (queue.length) flush(); }

@@ -29,7 +29,7 @@ export function keep(k, v) {
   kv.set(k, v);
   if (db) try { db.transaction('kv', 'readwrite').objectStore('kv').put(v, k); } catch { /* full, or closed: it's still in memory */ }
 }
-export function forget(k) { kv.delete(k); if (db) try { db.transaction('kv', 'readwrite').objectStore('kv').delete(k); } catch {} }
+export function forget(k) { kv.delete(k); if (db) try { const t = db.transaction('kv', 'readwrite'); t.objectStore('kv').delete(k); return finished(t).catch(() => {}); } catch {} }
 
 let last = 0;
 export async function add(op) {

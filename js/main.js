@@ -1,6 +1,6 @@
 // Starts the app, moves between screens, and does what the buttons say.
-import { openStore, kv, keep, forget, token } from './store.js';
-import { rpc, net, off, placeName } from './api.js';
+import { openStore, kv, keep, forget, token, outbox } from './store.js';
+import { rpc, net, off, placeName, tidy } from './api.js';
 import { act, events, me, mineOf, held, who, nameOf, need, wakeUp, introduce, stops, page, feed, moreFeed, hidden, repKey, flush, stale } from './data.js';
 import * as phone from './phone.js';
 import { drawStyles, esc } from './art.js';
@@ -12,10 +12,10 @@ const $ = (q, e = document) => e.querySelector(q), app = $('#app'), nav = $('#na
 const BROWSE = ['home', 'map', 'find', 'board', 'page', 'about', 'privacy', 'fols', 'spot'], TABS = ['home', 'map', 'find', 'board', 'page'];
 
 /* ---------- drawing the screen ---------- */
-let maps = {}, next = '', stopCamera = null;
+let maps = {}, next = '', stopCamera = null, leaving = false;
 const say = t => { next = t; };                 // a line for the top of the next screen
 const val = i => $('#' + i)?.value.trim() || '';
-const fail = (i, t) => { const e = $('#err'); if (t) e.textContent = t; e.hidden = false; $('#' + i).focus(); return false; };
+const fail = (i, t) => { const e = $('#err'); if (t) e.textContent = t; e.hidden = false; $('#' + i)?.focus(); return false; };
 
 function render(top, views = {}) {
   if (S.me && !mineOf(S.me)) S.me = '';
@@ -25,8 +25,14 @@ function render(top, views = {}) {
   nav.hidden = !show; if (show) nav.innerHTML = tabs();
   mount(views);
   app.scrollTop = top;
-  if (S.jump && S.at === 'page') { const e = $(`[data-stop="${S.jump}"]`); if (e) { S.jump = 0; app.scrollTop = e.offsetTop - 70; } }
+  if (S.jump && S.at === 'page') { const e = $(`[data-stop="${S.jump}"]`); if (e) { stayOn(S.jump); S.jump = 0; } }
   drawStrip(); remember();
+}
+// photos further up arrive late and push everything down, so hold on to the stop for a few seconds, or until they move
+function stayOn(id) {
+  let left = 20; const stop = () => { left = 0; }, put = () => { const e = $(`[data-stop="${id}"]`); if (!e || S.at !== 'page') return stop(); const t = Math.min(e.offsetTop - 70, app.scrollHeight - app.clientHeight); if (Math.abs(app.scrollTop - t) > 2) app.scrollTop = t; };
+  put(); const t = setInterval(() => left-- > 0 ? put() : clearInterval(t), 200);
+  ['pointerdown', 'wheel', 'keydown'].forEach(k => addEventListener(k, stop, { once: true, passive: true }));
 }
 function drawStrip() { const e = $('#net'), t = strip(); e.hidden = !t || ['loading', 'later'].includes(S.at); e.textContent = t; }
 function show(v, top = 0) {
@@ -41,7 +47,7 @@ function show(v, top = 0) {
 }
 // the same screen again, keeping your place on it
 function again() { if (next) { S.toast = next; next = ''; } const views = Object.fromEntries(Object.entries(maps).map(([k, m]) => [k, m.view()])); render(app.scrollTop, views); }
-const WANT = { home: () => ['me', ...(S.who === 'fol' ? ['feed:fol', 'fols'] : ['feed:all'])], fols: () => ['me', 'fols'], spot: () => ['spot:' + S.spot], map: () => S.mapNum ? ['page:' + S.mapNum] : ['map', 'board'], find: () => ['find'], board: () => ['board', 'find', 'marks'], page: () => ['page:' + S.num], about: () => ['feed:all'], edit: () => ['page:' + S.f.num], log: () => ['page:' + S.f.num] };
+const WANT = { home: () => ['me', ...(S.who === 'fol' ? ['feed:fol', 'fols'] : ['feed:all'])], fols: () => ['me', 'fols'], spot: () => ['spot:' + S.spot], map: () => S.mapNum ? ['page:' + S.mapNum] : ['map', 'board'], find: () => ['find'], board: () => ['board', 'find', 'marks'], page: () => ['page:' + S.num], about: () => ['feed:all'], account: () => ['me'], edit: () => ['page:' + S.f.num], log: () => ['page:' + S.f.num] };
 const ask = () => (WANT[S.at]?.() || []).forEach(k => need(k));
 
 function mount(views) {
@@ -53,7 +59,8 @@ function mount(views) {
   if ($('#findmap')) { const l = hiddenNow(), e = put('findmap', { items: l, focus: S.pick, you: S.near && [S.near.lng, S.near.lat], fit: S.near ? l.slice(0, 3) : null }); if (!l.length) e.insertAdjacentHTML('beforeend', '<p class="pop plain">None were hidden in that time.</p>'); }
   if ($('#bigmap')) {
     const f = me().follows, items = S.mapNum ? stops(S.mapNum).map(at) : (kv.get('map') || []).filter(x => S.mapWho === 'all' || f.has(x[1])).map(([id, num, lng, lat]) => ({ id, num, ll: [lng, lat] })).reverse();
-    const e = put('bigmap', { items, single: !!S.mapNum, paths: S.paths || !!S.mapNum, focus: S.focus, detail: S.mapNum ? x => x : x => { const d = page(x.num) && stops(x.num).find(y => y.id === x.id); return d && at(d); }, load: n => need('page:' + n) });
+    const e = put('bigmap', { items, single: !!S.mapNum, paths: S.paths || !!S.mapNum, focus: S.focus, detail: S.mapNum ? x => x : x => { const d = page(x.num) && stops(x.num).find(y => y.id === x.id); return d && at(d); }, load: n => need('page:' + n), you: S.here,
+      here: async () => { try { const p = await phone.locate(); return S.here = [p.lng, p.lat]; } catch (why) { flash(why === 'denied' ? 'Your phone isn’t sharing where you are. Turn on location for this game, then try again.' : 'Your phone couldn’t work out where you are. Try again somewhere more open.'); return null; } } });
     if (!items.length) e.insertAdjacentHTML('beforeend', `<p class="pop plain">${S.mapWho === 'fol' && !f.size ? 'You’re not following anyone yet. Tap Follow on any penguin you like, and its travels will show up here.' : off() ? 'You’ll see the pins once you have signal.' : 'Loading…'}</p>`);
   }
   if ($('#cam') && !stopCamera) stopCamera = phone.watch($('#cam'), read, why => { const e = $('#camsay'); if (e) e.textContent = why === 'reader' ? 'The scanner couldn’t load. Check your signal, then come back to this page.' : 'The camera is off. Check that this app is allowed to use it.'; if ($('#own')) $('#own').open = true; });
@@ -103,13 +110,14 @@ const settled = (...at) => { S.trail = S.trail.filter(t => !['hello', 'rename', 
 
 // phones sometimes close the page while the camera is open, so keep the half-finished answer
 function remember() {
+  if (leaving) return;
   const slim = ({ photo, finding, ...f }) => f;
   try { sessionStorage.setItem('place', JSON.stringify({ time: Date.now(), at: S.at, num: S.num, me: S.me, f: slim(S.f), trail: S.trail.map(t => ({ ...t, f: slim(t.f) })) })); } catch {}
 }
 function resume() {
   try {
     const p = JSON.parse(sessionStorage.getItem('place'));
-    if (!p || Date.now() - p.time > 18e5 || !['rename', 'where', 'photo', 'next', 'hide', 'log', 'edit', 'write', 'name'].includes(p.at)) return false;
+    if (!p || Date.now() - p.time > 18e5 || !['rename', 'where', 'photo', 'next', 'hide', 'log', 'edit', 'write', 'name', 'account'].includes(p.at)) return false;
     Object.assign(S, { num: p.num, me: p.me, f: p.f, trail: p.trail }); if (p.f.scan) introduce(p.f.scan);
     if (['log', 'hide'].includes(p.at)) findSpot();
     show(p.at); return true;
@@ -144,7 +152,7 @@ const SET = {
   found: answer('found'), given: answer('given'),
   buddy() { act.take(N0(), 'traveling'); S.me = N0(); },
   back() { act.take(N0(), 'back'); S.me = N0(); },
-  look() { S.num = N0(); if (!me().mine.length) S.link = S.num; say(`You’re just looking, so ${N(S.num)} stays with whoever has it. If you get it one day, scan the sticker again.`); },
+  look() { S.num = N0(); rpc('look', { p_num: S.num }).catch(() => {}); if (!me().mine.length) S.link = S.num; say(`You’re just looking, so ${N(S.num)} stays with whoever has it. If you get it one day, scan the sticker again.`); },
   about(n) { S.f = { num: n }; },
   name(n) {
     const v = val('name').replace(/\s+/g, ' '), old = who(n).name;
@@ -222,7 +230,8 @@ const SET = {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(m)) return fail('mail');
     if (S.f.why === 'follow') act.follow(S.f.num, true);
     act.messages({ way: 'email', email: m, num: S.f.why === 'msgs' ? held()[0]?.num : n, ...asked(), tz: phone.zone() }); forget('push');
-    if (S.f.why !== 'follow') say(off() ? 'We’ll email you a link once you’re back online.' : 'Check your email for a link to confirm.');
+    const known = m.toLowerCase() === me().account?.toLowerCase();
+    if (S.f.why !== 'follow') say(known && !off() ? 'Your messages will come by email.' : off() ? 'We’ll email you a link once you’re back online.' : 'Check your email for a link to confirm.');
     if (S.f.why === 'msgs') S.f = { why: 'msgs' };
   },
   mailLook() { S.f.mail.do = 'look'; },
@@ -245,14 +254,67 @@ const SET = {
     if (off()) return fail('code', 'You’ll need signal for this.');
     await flush(); // anything saved here goes along too
     let r; try { r = await rpc('move_use', { p_code: c }); } catch (e) { return fail('code', e.message === 'slow_down' ? 'That’s a lot of tries. Wait an hour, then try again.' : 'That didn’t work. Try again in a minute.'); }
-    if (!r.ok) return fail('code', r.why === 'same' ? 'That’s this phone’s own code. Type it on the other one.' : 'That code didn’t work. Check it, or get a new one on the other phone.');
-    keep('noMove', true); stale(); await need('me', 0);
-    if (kv.get('push') && me().messages?.way === 'phone') { const p = await phone.subscribed().catch(() => null); if (!p || await phone.fingerprint(p.endpoint) !== me().messages.mark) { forget('push'); forget('pushMark'); } } S.f = {}; S.me = ''; S.num = '';
+    if (!r.ok) return fail('code', r.why === 'same' ? 'That’s this phone’s own code. Type it on the other one.' : r.why === 'accounts' ? 'These phones use two different accounts. Sign out on one of them first, then try again.' : 'That code didn’t work. Check it, or get a new one on the other phone.');
+    await joined();
     say(me().mine.length || me().follows.size ? 'Your penguins are here too now.' : 'The two are joined up now.');
+  },
+  // the optional account. S.f.step says which question it's on
+  acct() { const c = kv.get('codeTo'), on = !me().account && c && Date.now() - c.at < 9e5; S.f = on ? { step: 'code', mail: c.mail } : {}; },
+  signin() { SET.acct(); if (!S.f.step) S.f = { signin: true }; },
+  acctNew() { S.f = { step: 'mail' }; return acctAt(); }, acctBye() { S.f = { step: 'out' }; return acctAt(); }, acctEnd() { S.f = { step: 'drop' }; return acctAt(); },
+  acctMail() { forget('codeTo'); S.f = { step: me().account ? 'mail' : '', signin: true, mail: S.f.mail }; return acctAt(); },
+  async acctCode() {
+    const m = val('mail');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(m)) return fail('mail', 'Check that address. It needs an @.');
+    const no = await sendCode(m); if (no) return fail('mail', no);
+    S.f = { step: 'code', mail: m }; return acctAt();
+  },
+  async acctAgain() { const no = await sendCode(S.f.mail); if (no) return fail('acode', no); flash('We’ve sent a new code. The old one won’t work anymore.'); return false; },
+  async acctUse() {
+    const c = val('acode').replace(/\D/g, '');
+    if (c.length !== 6) return fail('acode', 'The code has 6 numbers.');
+    if (off()) return fail('acode', 'You’ll need signal for this.');
+    await flush(); // anything saved here goes along too
+    let r; try { r = await rpc('account_use', { p_code: c }); } catch (e) { return fail('acode', e.message === 'slow_down' ? 'That’s a lot of tries. Wait an hour, then try again.' : 'That didn’t work. Try again in a minute.'); }
+    if (!r.ok) return fail('acode', { code: 'That’s not the code. Check the email, and try again.', other: 'That address has an account of its own. To use it on this phone, sign out of this one first.' }[r.why] || 'That code has run out. Ask for a new one.');
+    forget('codeTo');
+    if (r.how === 'back') { await joined(); S.trail = []; say(`Welcome back!${me().mine.length || me().follows.size ? ' Your penguins are here.' : ''}`); show('home'); return false; }
+    stale(); await need('me', 0); S.f = {}; say(r.how === 'changed' ? 'Your email is changed.' : r.how === 'same' ? 'You’re already signed in with that one.' : 'All set! Your penguins are backed up.'); return acctAt();
+  },
+  async acctDrop() {
+    if (off()) return fail('phone', 'You’ll need signal for this.');
+    try { await rpc('account_drop'); } catch { return fail('phone', 'That didn’t work. Try again in a minute.'); }
+    stale(); await need('me', 0); S.f = {}; S.trail = []; say('Your account is deleted. Your penguins are still on this phone.'); show('home'); return false;
+  },
+  async acctOut() {
+    if (!off()) await flush();
+    if (off() || outbox.length) return fail('phone', off() ? 'You’ll need signal for this.' : 'Something is still being sent from this phone. Try again in a minute.');
+    const p = kv.get('push') && await phone.subscribed().catch(() => null);
+    try { await rpc('account_out', { p_mark: p ? await phone.fingerprint(p.endpoint) : null }); } catch (e) { if (e.message !== 'no_account') return fail('phone', 'That didn’t work. Try again in a minute.'); }
+    if (p) await phone.unsubscribe();
+    // a fresh start: a new secret, and nothing remembered
+    await Promise.all([...kv.keys()].map(forget));
+    try { localStorage.removeItem('phone'); sessionStorage.removeItem('place'); sessionStorage.setItem('said', 'You’re signed out. This phone has forgotten your penguins, but your account still has them.'); } catch {}
+    leaving = true; location.replace(location.pathname); return false;
   },
   pick() { S.pick = mineOf(S.num)?.hide?.id ?? page(S.num)?.hidden?.id; S.near = null; },
 };
 async function retry(f) { try { const p = await phone.locate(0); if (rough(p) && (f === 'hide' || S.f.loc?.why === 'rough')) return lost(f, 'rough'); S.trail.pop(); return true; } catch (why) { return lost(f, why); } }
+
+/* ---------- the optional account ---------- */
+const acctAt = () => { show('account'); return false; };
+// says what went wrong, or nothing
+async function sendCode(m) {
+  if (off()) return 'You’ll need signal for this.';
+  try { await rpc('account_code', { p_email: m }); } catch (e) { return { bad_email: 'That email address didn’t work. Please try another.', too_many: 'We’ve sent a lot of codes today. Look in your spam folder, or try again tomorrow.', slow_down: 'That’s a lot of tries. Wait an hour, then try again.' }[e.message] || 'That didn’t work. Try again in a minute.'; }
+  tidy('codes'); keep('codeTo', { mail: m, at: Date.now() }); return '';
+}
+// this phone now shares another one's memory
+async function joined() {
+  keep('noMove', true); stale(); await need('me', 0);
+  if (kv.get('push') && me().messages?.way === 'phone') { const p = await phone.subscribed().catch(() => null); if (!p || await phone.fingerprint(p.endpoint) !== me().messages.mark) { forget('push'); forget('pushMark'); } }
+  S.f = {}; S.me = ''; S.num = '';
+}
 
 /* ---------- messages ---------- */
 // what they said yes to, by the question they were answering
@@ -406,13 +468,14 @@ document.addEventListener('click', async e => {
   if (d.more) { S[d.more] += 10; again(); if (d.more === 'feed') { await moreFeed(S.who === 'fol' ? 'feed:fol' : 'feed:all'); again(); } return; }
   if ('all' in d) { S.all = true; return again(); }
   if ('note' in d) { const t = `Meet ${who(S.f.num).name || 'penguin ' + S.f.num}! Scan the sticker on the bottom to see its travels and add your own.`; b.textContent = await phone.copy(t) ? 'Note copied' : 'Here’s the note:'; b.insertAdjacentHTML('afterend', `<span style="display:block;font-size:16px">“${esc(t)}”</span>`); return; }
-  if ('share' in d) { const t = await phone.share(document.title = nameTitle(S.num), `${location.origin}${location.pathname}?see=${S.num}`); document.title = 'Found a Penguin'; if (t) flash(esc(t)); return; }
+  if ('share' in d) { const n = d.n || S.num, t = await phone.share(document.title = nameTitle(n), `${location.origin}${location.pathname}?see=${n}${d.share ? '&stop=' + d.share : ''}`); document.title = 'Found a Penguin'; if (t) flash(esc(t)); return; }
+  if (d.hint) { const x = hiddenNow().find(x => String(x.id) === d.hint); if (x?.photo) { vl = [x]; vi = 0; drawView(); } return; }
   if (d.view) { const all = S.at === 'home' || S.at === 'about' ? feed(S.at === 'home' && S.who === 'fol') : S.at === 'spot' ? stops('spot:' + S.spot) : stops(d.n); vl = all.filter(x => x.photo && !reported(x)); vi = Math.max(0, vl.findIndex(x => String(x.id) === d.view)); if (vl.length) drawView(); return; }
   if (d.onmap || d.full) { step(); S.mapNum = d.n || d.full; S.focus = d.onmap ? id(d.onmap) : 0; return show('map'); }
   if (d.peng) { shut(); step(); return look(d.peng); }
   if (d.spot) { shut(); if (S.at === 'spot' && S.spot === d.spot) return; step(); S.spot = d.spot; S.seen = 10; return show('spot'); }
   if ('install' in d) { if (await phone.install()) { say('The game is on your home screen.'); S.trail = []; show('home'); } return; }
-  if ('camera' in d) { try { const p = await phone.takePhoto(); if (p) { S.f.photo = p; again(); } } catch { flash('That photo didn’t work. Please try again.'); } return; }
+  if ('camera' in d) { try { const p = await phone.takePhoto(d.camera === 'pick'); if (p) { S.f.photo = p; again(); } } catch { flash('That photo didn’t work. Please try again.'); } return; }
   if (!d.go) return;
 
   // answer first, then move. The button waits while the phone finds the spot
@@ -452,9 +515,11 @@ setInterval(() => { if (off() && navigator.onLine && !document.hidden) need('me'
 async function openLink(link) {
   if (link.mail) { S.trail = []; show('loading'); await mailLink(link.mail); show('mail'); return true; }
   if (link.see) {
-    if (!me().mine.length && !link.stop) S.link = link.see;
+    if (!me().mine.length && (!link.stop || !me().follows.size)) S.link = link.see;
     Object.assign(S, { num: link.see, jump: link.stop, rm: link.take ? String(link.stop) : '' });
-    S.all = !!link.stop; show('page'); return true;
+    S.all = !!link.stop; show('page');
+    if (link.stop) need('page:' + link.see, 0).then(() => setTimeout(() => { if (S.jump === link.stop && S.at === 'page' && !off()) { S.jump = 0; flash('That stop has been taken down. Here’s the rest of the story.'); } }, 400));
+    return true;
   }
   if (!link.go) return false;
   if (link.n && link.go !== 'home') {
@@ -482,7 +547,7 @@ navigator.serviceWorker?.addEventListener('message', e => { if (typeof e.data?.o
   if (link.scan) await open(link.scan);
   else if (await openLink(link)) ;
   else if (link.carry && phone.installed() && me().messages?.way === 'wait') show('msgs');
-  else if (!resume()) show('home');
+  else if (!resume()) { try { say(sessionStorage.getItem('said') || ''); sessionStorage.removeItem('said'); } catch {} show('home'); }
   need('me').then(checkMessages); flush();
   rpc('styles').then(v => { keep('styles', v); if (learnStyles(v)) { drawStyles(); if (BROWSE.includes(S.at)) again(); } }).catch(() => {}); // any styles Ben has added
   let plain = ''; try { plain = localStorage.getItem('noOffline'); } catch {} // for test browsers that can't run the offline helper

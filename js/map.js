@@ -4,8 +4,8 @@ const $=(q,e=document)=>e.querySelector(q),rad=x=>x*Math.PI/180;
 const wx=o=>(o+180)/360,wy=l=>{const r=rad(Math.max(-84,Math.min(84,l)));return(1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2};
 /* very rough land shapes, only seen while the street map is loading or if there is no signal */
 const LAND=[[[-168,66],[-156,71],[-128,70],[-95,72],[-82,68],[-94,59],[-82,55],[-79,51],[-77,60],[-65,59],[-56,52],[-66,45],[-70,42],[-76,36],[-81,31],[-80,25],[-83,30],[-90,29],[-97,26],[-97,21],[-90,21],[-87,16],[-83,10],[-78,8],[-85,11],[-95,16],[-105,20],[-112,29],[-118,34],[-124,41],[-124,48],[-134,58],[-150,60],[-164,55],[-158,59]],[[-78,8],[-72,12],[-60,9],[-50,0],[-35,-7],[-40,-20],[-48,-27],[-58,-36],[-65,-43],[-69,-54],[-74,-50],[-72,-30],[-71,-18],[-81,-5]],[[-10,37],[-9,43],[-2,44],[-4,48],[3,51],[8,54],[10,57],[20,55],[28,60],[24,66],[14,60],[6,58],[14,68],[28,71],[60,69],[80,73],[105,77],[140,73],[180,68],[163,60],[156,51],[143,59],[135,44],[129,37],[126,35],[122,39],[122,31],[118,24],[108,20],[109,12],[104,9],[104,1],[98,9],[92,22],[88,22],[80,10],[73,20],[66,25],[57,26],[50,30],[59,22],[45,13],[35,28],[36,36],[27,37],[23,37],[19,42],[13,45],[18,40],[12,42],[3,43],[0,39]],[[-6,36],[10,37],[20,32],[32,31],[43,12],[51,12],[40,-3],[40,-15],[33,-27],[26,-34],[18,-34],[12,-17],[9,4],[-8,5],[-17,14],[-13,27]],[[114,-22],[130,-12],[137,-12],[142,-11],[146,-19],[153,-27],[150,-37],[140,-38],[131,-32],[116,-35]],[[-5,50],[1,51],[0,54],[-3,58],[-6,57],[-3,54]],[[130,31],[136,34],[140,35],[142,40],[145,44],[141,45],[139,38],[132,35]],[[-52,60],[-22,70],[-20,80],[-60,81],[-68,76]],[[95,5],[106,-6],[104,-3]],[[109,1],[117,6],[116,-4]],[[131,-1],[147,-6],[150,-10],[138,-8]],[[44,-25],[49,-13],[50,-16],[47,-25]]];
-export function makeMap(el,{items,single,paths,focus,you,fit,view,card,detail,load,nameOf}){
- el.innerHTML='<svg class="under"><path fill="#1b4a5d"/></svg><div class="tiles"></div><svg class="over"></svg><div class="dots"></div><div class="zoom"><button aria-label="Zoom in">+</button><button aria-label="Zoom out">−</button><button aria-label="Show all stops" style="font-size:14px">All</button></div><span class="credit">© OpenStreetMap contributors</span>';
+export function makeMap(el,{items,single,paths,focus,you,fit,view,card,detail,load,nameOf,here}){
+ el.innerHTML='<svg class="under"><path fill="#1b4a5d"/></svg><div class="tiles"></div><svg class="over"></svg><div class="dots"></div><div class="zoom"><button aria-label="Zoom in">+</button><button aria-label="Zoom out">−</button><button aria-label="Show all stops" style="font-size:14px">All</button>'+(here?'<button aria-label="Near me" style="font-size:13px;line-height:1.1">Near<br>me</button>':'')+'</div><span class="credit">© OpenStreetMap contributors</span>';
  const tilesEl=$('.tiles',el),dots=$('.dots',el),over=$('.over',el),land=$('.under path',el),tiles=new Map;
  const pts=items.map(x=>({x,X:wx(x.ll[0]),Y:wy(x.ll[1])}));let W=el.clientWidth,H=el.clientHeight,c={X:.5,Y:.4,z:2},on=null,group=null,raf=0,anim=0,purge=0,dead=false;
  land.setAttribute('d',LAND.map(p=>'M'+p.map(q=>(wx(q[0])*1000).toFixed(1)+' '+(wy(q[1])*1000).toFixed(1)).join('L')+'Z').join(''));
@@ -37,6 +37,9 @@ export function makeMap(el,{items,single,paths,focus,you,fit,view,card,detail,lo
   el.append(h);const z=Math.max(c.z,x.hid?13:single?8:Math.min(c.z+1,8));if(move){const S=256*2**z;fly({X:wx(x.ll[0]),Y:wy(x.ll[1])+Math.min(h.offsetHeight/2,H*(x.hid?.4:.24))/S,z},900)}else redraw()};
  const close=()=>{on=null;$('.pop',el)?.remove();redraw()};
  const tap=q=>{const l=q.l;if(l.length===1)return open(l[0].x,single?items:items.filter(y=>y.num===l[0].x.num));const f=fitOf(l,60,17.5);if(c.z>=17||f.z<=c.z+.15)return open(l[0].x,l.map(p=>p.x));close();fly(f)};
+ // the middle of the map goes to where you are, close enough in to see the few pins nearest you
+ const nearMe=async b=>{b.disabled=true;let q=null;try{q=await here()}finally{b.disabled=false}if(!q||dead)return;you=q;close();const X=wx(q[0]),Y=wy(q[1]),d=pts.map(p=>Math.max(Math.abs(p.X-X),Math.abs(p.Y-Y))).sort((a,b)=>a-b)[Math.min(2,pts.length-1)]||0;
+  fly({X,Y,z:Math.max(7,Math.min(13,Math.log2(Math.min(W,H)*.4/Math.max(d,1e-9)/256)))},900)};
  const ptr=new Map;let moved=0,gap=0,from=null,just=0;
  // the tap that opens a card must not also press something on it
  el.addEventListener('click',e=>{if(performance.now()-just<450&&e.target.closest('.pop')&&e.detail){e.stopPropagation();e.preventDefault()}},true);
@@ -48,7 +51,7 @@ export function makeMap(el,{items,single,paths,focus,you,fit,view,card,detail,lo
  el.addEventListener('wheel',e=>{if(e.target.closest('.pop'))return;e.preventDefault();cancelAnimationFrame(anim);const k=el.getBoundingClientRect(),f=k.width/W||1;zoomAt(-e.deltaY*(e.deltaMode?.05:.0022),(e.clientX-k.left)/f,(e.clientY-k.top)/f)},{passive:false});
  el.addEventListener('dblclick',e=>{if(e.target.closest('.pop,.zoom,.dots'))return;const k=el.getBoundingClientRect(),f=k.width/W||1;zoomAt(1,(e.clientX-k.left)/f,(e.clientY-k.top)/f)});
  el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
-  if(b.closest('.zoom')){const i=[...b.parentNode.children].indexOf(b);if(i===2){close();if(pts.length)fly(fitOf(pts))}else fly({...c,z:Math.max(minZ(),Math.min(18,c.z+(i?-1:1)))},250)}
+  if(b.closest('.zoom')){const i=[...b.parentNode.children].indexOf(b);if(i===3)nearMe(b);else if(i===2){close();if(pts.length)fly(fitOf(pts))}else fly({...c,z:Math.max(minZ(),Math.min(18,c.z+(i?-1:1)))},250)}
   else if(b.classList.contains('x'))close();else if(b.dataset.s){const i=group.findIndex(y=>y.id===on.id)+ +b.dataset.s;if(group[i])open(group[i],group)}
   else if(b.closest('.dots')&&e.detail===0)tap(dots.cl[b.dataset.i])});
  const ro=new ResizeObserver(()=>{if(!el.clientWidth)return;W=el.clientWidth;H=el.clientHeight;redraw()});ro.observe(el);
