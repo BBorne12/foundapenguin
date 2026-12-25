@@ -553,4 +553,4 @@ navigator.serviceWorker?.addEventListener('message', e => { if (typeof e.data?.o
   let plain = ''; try { plain = localStorage.getItem('noOffline'); } catch {} // for test browsers that can't run the offline helper
   if ('serviceWorker' in navigator && !plain) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
-if (['localhost', '127.0.0.1'].includes(location.hostname)) window.test = { S, act, me, stops, feed, hidden, kv, net, maps: () => maps, flush, read, repKey };
+if (['localhost', '127.0.0.1'].includes(location.hostname)) window.test = { S, again, act, me, stops, feed, hidden, kv, net, maps: () => maps, flush, read, repKey };
