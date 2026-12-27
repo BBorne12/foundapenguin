@@ -50,7 +50,7 @@ function draw(stay, news) {
   nav.hidden = S.v === 'signin'; $('#app').classList.toggle('out', S.v === 'signin');
   nav.querySelectorAll('button').forEach(b => b.dataset.go === (TAB[S.v] || S.v) ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
   if ($('#map')) map = makeMap($('#map'), { items: spots(), nameOf: num => { const x = D.hides.find(h => h.num === num); return name(x || { num }); }, card: spotCard, detail: x => x, load: async () => {}, view, you: S.near && [S.near.lng, S.near.lat] });
-  if ($('#cam') && !stopCamera) stopCamera = phone.watch($('#cam'), scanned, why => camSay(why === 'reader' ? 'The scanner couldn’t load. Check your signal, then come back to this page.' : 'The camera is off. Check that this app is allowed to use it.'));
+  if ($('#cam') && !stopCamera) stopCamera = phone.watch($('#cam'), scanned, why => camSay(why === 'reader' ? 'The scanner couldn’t load. Check your signal, then come back to this page.' : 'The camera is off. Check that this app is allowed to use it.'), () => camSay('Move back a little and hold still'));
   if (S.v === 'make') paintPhoto();
   if (!stay) { scrollTo(0, 0); m.focus({ preventScroll: true }); }
 }

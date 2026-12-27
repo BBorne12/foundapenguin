@@ -63,7 +63,7 @@ function mount(views) {
       here: async () => { try { const p = await phone.locate(); return S.here = [p.lng, p.lat]; } catch (why) { flash(why === 'denied' ? 'Your phone isn’t sharing where you are. Turn on location for this game, then try again.' : 'Your phone couldn’t work out where you are. Try again somewhere more open.'); return null; } } });
     if (!items.length) e.insertAdjacentHTML('beforeend', `<p class="pop plain">${S.mapWho === 'fol' && !f.size ? 'You’re not following anyone yet. Tap Follow on any penguin you like, and its travels will show up here.' : off() ? 'You’ll see the pins once you have signal.' : 'Loading…'}</p>`);
   }
-  if ($('#cam') && !stopCamera) stopCamera = phone.watch($('#cam'), read, why => { const e = $('#camsay'); if (e) e.textContent = why === 'reader' ? 'The scanner couldn’t load. Check your signal, then come back to this page.' : 'The camera is off. Check that this app is allowed to use it.'; if ($('#own')) $('#own').open = true; });
+  if ($('#cam') && !stopCamera) stopCamera = phone.watch($('#cam'), read, why => { const e = $('#camsay'); if (e) e.textContent = why === 'reader' ? 'The scanner couldn’t load. Check your signal, then come back to this page.' : 'The camera is off. Check that this app is allowed to use it.'; if ($('#own')) $('#own').open = true; }, () => { const e = $('#camsay'); if (e) e.textContent = 'Move back a little and hold still'; });
 }
 let flashing = 0;
 function flash(t) {

@@ -82,20 +82,32 @@ async function makeReader() {
     return jsQR(g.getImageData(0, 0, n, n).data, n, n, { inversionAttempts: 'dontInvert' })?.data;
   };
 }
-// shows the camera in the box and calls found() with each sticker it reads. Returns a way to stop
-export function watch(video, found, failed) {
+// phones can't focus up close, and the old stickers have small squares that blur easily. Zooming in lets people hold the phone further away
+function sharpen(track) {
+  try {
+    const c = track.getCapabilities?.() || {}, set = [];
+    if (c.focusMode?.includes('continuous')) set.push({ focusMode: 'continuous' });
+    if (c.zoom?.max > 1) set.push({ zoom: Math.min(c.zoom.max, Math.max(1, c.zoom.min || 1) * 1.6) });
+    if (set.length) track.applyConstraints({ advanced: set }).catch(() => {});
+  } catch {}
+}
+// shows the camera in the box and calls found() with each sticker it reads, or slow() once if nothing reads for a while. Returns a way to stop
+export function watch(video, found, failed, slow) {
   let on = true, stream = null, seen = '', when = 0;
   const stop = () => { on = false; stream?.getTracks().forEach(t => t.stop()); };
   (async () => {
     const ready = reader ? null : makeReader().then(r => { reader = r; }, () => 'reader');
-    try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } } }); } catch { return on && failed('camera'); }
+    try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } } }); } catch { return on && failed('camera'); }
     if (!on) return stop();
+    sharpen(stream.getVideoTracks()[0]);
     video.srcObject = stream;
     await video.play().catch(() => {});
     if (await ready) { if (on) failed('reader'); return stop(); }
+    let tip = Date.now() + 6000;
     while (on) {
       try {
         const t = await reader(video);
+        if (t) tip = 0; else if (on && tip && Date.now() > tip) { tip = 0; slow?.(); }
         // the same sticker counts again after a few seconds, for a second try
         if (t && on && (t !== seen || Date.now() - when > 4000)) { seen = t; await found(readLink(t).scan || null); when = Date.now(); }
       } catch (e) { console.error(e); }
