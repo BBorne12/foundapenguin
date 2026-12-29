@@ -34,7 +34,14 @@ function stayOn(id) {
   put(); const t = setInterval(() => left-- > 0 ? put() : clearInterval(t), 200);
   ['pointerdown', 'wheel', 'keydown'].forEach(k => addEventListener(k, stop, { once: true, passive: true }));
 }
-function drawStrip() { const e = $('#net'), t = strip(); e.hidden = !t || ['loading', 'later'].includes(S.at); e.textContent = t; }
+function drawStrip() { const e = $('#net'), t = strip(); e.hidden = !t || ['loading', 'later'].includes(S.at); e.textContent = t; drawBen(); }
+// only on a device where Ben has signed in to the admin app. Nobody else ever sees it
+function drawBen() {
+  let on = false, a = $('#ben'); try { on = !!(localStorage.getItem('penguin-ben') || localStorage.getItem('penguin-admin')); } catch {}
+  if (!on) return a?.remove();
+  if (!a) { a = Object.assign(document.createElement('a'), { id: 'ben' }); $('#net').before(a); }
+  const one = S.at === 'page' && S.num; a.href = 'admin/' + (one ? '?see=' + S.num : ''); a.textContent = one ? `Open ${who(S.num).name || 'penguin ' + S.num} in admin` : 'Go to admin';
+}
 function show(v, top = 0) {
   $('#flash')?.remove(); stopCamera?.(); stopCamera = null;
   if (S.at === 'install' && v !== 'install') clean();

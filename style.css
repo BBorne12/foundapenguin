@@ -14,6 +14,7 @@ svg,img{display:block}
 h1,h2,h3,p,dl,dd{margin:0}
 h1,h2,h3,dd{font-family:Fredoka,"Trebuchet MS",sans-serif;font-weight:600;line-height:1.08}
 .net{background:#ffd98a;color:#2a1c02;font-weight:600;font-size:15px;line-height:1.3;padding:8px 16px;text-align:center}.net[hidden]{display:none}
+#ben{flex:none;display:grid;place-items:center;min-height:44px;padding:4px 16px;background:var(--ice);color:var(--night);font-weight:700;font-size:16px;line-height:1.2;text-align:center;overflow-wrap:anywhere}
 .phone{position:relative;width:390px;height:800px;border-radius:44px;border:10px solid #14181f;overflow:hidden;background:var(--night);color:#e9f6f8;display:flex;flex-direction:column}
 .scr{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;position:relative;scrollbar-width:none;outline:0}
 .scr::-webkit-scrollbar{display:none}

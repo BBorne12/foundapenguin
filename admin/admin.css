@@ -15,6 +15,11 @@ h2{font-size:19px;line-height:1.3;margin:32px 0 10px}
 p{margin:0 0 14px;max-width:62ch}.soft{color:#43616e;font-size:16px}
 #app{display:grid;grid-template-columns:200px minmax(0,1fr);min-height:100dvh}
 #app.out{display:block}
+#app{position:relative}#game{position:absolute;right:32px;top:26px;z-index:3}
+/* a photo, full screen */
+#view{border:0;padding:0;margin:0;width:100vw;height:100dvh;max-width:none;max-height:none;background:#041a25;color:#e9f6f8}#view[open]{display:flex;flex-direction:column}#view::backdrop{background:#041a25}
+#view img{flex:1;min-height:0;width:100%;object-fit:contain}#view .info{padding:12px 16px calc(16px + env(safe-area-inset-bottom));display:grid;justify-items:center;gap:10px;max-height:40dvh;overflow:auto}#view p{margin:0;overflow-wrap:anywhere}
+#view .x{position:absolute;right:10px;top:calc(10px + env(safe-area-inset-top));width:48px;height:48px;border-radius:50%;background:#0b2b3ae6;color:#fff;font-size:24px;z-index:2}
 nav{background:#0b2b3a;color:#fff;padding:16px 12px;display:flex;flex-direction:column;gap:4px;position:sticky;top:0;height:100dvh}
 nav b{font:600 20px Fredoka,Figtree,sans-serif;padding:4px 12px 12px}
 nav button{color:#cfe4ea;text-align:left;border-radius:10px;padding:0 12px;font-weight:600}
@@ -31,7 +36,7 @@ main:focus{outline:0}
 .list>li{display:flex;gap:14px;align-items:center;padding:12px 16px;border-top:1px solid #d8e5e9}
 .list>li:first-child{border:0}.list .t{flex:1;overflow-wrap:anywhere}.list small{display:block;color:#43616e;font-size:15px}
 .list button.t{text-align:left;padding:0}.list .wrap{flex-wrap:wrap}.list .wrap .t{flex:1 1 190px}
-.list .off{opacity:.6}.list .thumb{width:64px;height:64px;object-fit:cover;border-radius:10px;flex:none}
+.list .off{opacity:.6}.pic{display:block;padding:0;cursor:zoom-in}.pic img{display:block}.pic.thumb{flex:none;border-radius:10px}.thumb img{width:88px;height:88px;object-fit:cover;border-radius:10px}.thumb.large img{width:120px;height:120px}
 .av{width:52px;height:50px;flex:none}.av.big{width:110px;height:106px}
 .need{background:#ffe3c4;border-radius:14px;padding:14px 16px;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-top:18px}
 .need p{margin:0;flex:1 1 220px}
@@ -55,7 +60,7 @@ input[type=color]{width:72px;height:48px;border:2px solid #6fa7b5;border-radius:
 .make svg.big{display:block;width:100%;border-radius:18px}
 .photo{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-top:10px}
 .photo canvas{border-radius:14px;width:180px;height:180px;background:#d8e8ed}
-.shot{display:block;max-width:100%;max-height:420px;border-radius:14px;margin:0 0 16px}
+.pic.shot{margin:0 0 16px;border-radius:14px;max-width:100%}.shot img{max-width:100%;max-height:420px;border-radius:14px}
 fieldset{border:0;padding:0;margin:22px 0 0;min-width:0}legend{font-weight:700;padding:0}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
 .chips button{display:flex;gap:8px;align-items:center;border:2px solid #a9c8d1;background:#fff;border-radius:24px;padding:0 16px 0 8px;font-weight:600}
@@ -75,8 +80,8 @@ fieldset{border:0;padding:0;margin:22px 0 0;min-width:0}legend{font-weight:700;p
 #app{display:block;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
 nav{position:fixed;inset:auto 0 0;height:auto;flex-direction:row;padding:6px 6px calc(6px + env(safe-area-inset-bottom));gap:2px;z-index:9}
 nav b{display:none}nav button{flex:1;text-align:center;padding:0 2px;font-size:15px;min-height:52px}
-@media(max-width:359px){nav{gap:0;padding-inline:3px}nav button{font-size:13px;padding:0}}
-main{padding:calc(18px + env(safe-area-inset-top)) 16px 32px}.make{grid-template-columns:minmax(0,1fr)}.make>aside{position:static;order:-1}.make svg.big{max-width:280px;margin:auto}
+@media(max-width:359px){#game{padding-inline:11px}nav{gap:0;padding-inline:3px}nav button{font-size:13px;padding:0}}
+#game{right:16px;top:calc(18px + env(safe-area-inset-top))}main{padding:calc(18px + env(safe-area-inset-top)) 16px 32px}.make{grid-template-columns:minmax(0,1fr)}.make>aside{position:static;order:-1}.make svg.big{max-width:280px;margin:auto}
 }
 /* the map, as in the players' app */
 :root{--night:#0b2b3a;--ice:#e3f2f5;--orange:#ff8a2b}

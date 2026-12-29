@@ -7,7 +7,7 @@ import { makeMap } from '../../js/map.js';
 import { FILAMENT, guess, sample, hex } from './colors.js';
 import { LAYOUT, drawLabel } from './labels.js';
 
-const $ = q => document.querySelector(q), m = $('#m'), nav = $('nav'), val = id => $('#' + id).value.trim();
+const $ = q => document.querySelector(q), m = $('#m'), nav = $('nav'), add = (tag, o, to) => to.appendChild(Object.assign(document.createElement(tag), o)), view = $('#view') || add('dialog', { id: 'view' }, document.body), game = $('#game') || add('a', { id: 'game', className: 'sec', textContent: 'Go to the game' }, $('#app')), val = id => $('#' + id).value.trim();
 const NAV = [['today', 'Today'], ['scan', 'Scan'], ['penguins', 'Penguins'], ['labels', 'Labels'], ['styles', 'Styles']];
 const TAB = { report: 'today', done: 'today', inbox: 'today', letter: 'today', places: 'today', photos: 'today', ready: 'labels', make: 'styles', photo: 'styles' };
 nav.innerHTML = '<b>Penguin admin</b>' + NAV.map(([v, t]) => `<button data-go="${v}">${t}</button>`).join('');
@@ -47,7 +47,7 @@ function draw(stay, news) {
   m.innerHTML = V[S.v]();
   if (cam && $('#cam')) { $('#cam').replaceWith(cam); cam.play().catch(() => {}); } else if (cam) { stopCamera(); stopCamera = null; }
   if (kept) { kept.forEach(([id, v]) => { const e = document.getElementById(id); if (e) e.value = v; }); const e = typing.id && document.getElementById(typing.id); if (e) { e.focus({ preventScroll: true }); if (sel !== null) e.setSelectionRange(sel, sel); } }
-  nav.hidden = S.v === 'signin'; $('#app').classList.toggle('out', S.v === 'signin');
+  nav.hidden = S.v === 'signin'; game.hidden = S.v === 'signin'; game.href = '../' + (S.v === 'penguins' && S.num ? '?see=' + S.num : ''); $('#app').classList.toggle('out', S.v === 'signin');
   nav.querySelectorAll('button').forEach(b => b.dataset.go === (TAB[S.v] || S.v) ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
   if ($('#map')) map = makeMap($('#map'), { items: spots(), nameOf: num => { const x = D.hides.find(h => h.num === num); return name(x || { num }); }, card: spotCard, detail: x => x, load: async () => {}, view, you: S.near && [S.near.lng, S.near.lat] });
   if ($('#cam') && !stopCamera) stopCamera = phone.watch($('#cam'), scanned, why => camSay(why === 'reader' ? 'The scanner couldn’t load. Check your signal, then come back to this page.' : 'The camera is off. Check that this app is allowed to use it.'), () => camSay('Move back a little and hold still'));
@@ -71,6 +71,7 @@ function trouble(e) {
 }
 const where = () => ({ v: S.v, num: S.num, id: S.id });
 function go(v, more = {}, how = 'push') {
+  if (view.open) view.close();
   if (v !== 'penguins') more = { num: '', ...more };
   Object.assign(S, { v, more: 20, shown: 60 }, more);
   if (v === 'make' && !more.keep) S.k = maker(), picture = null;
@@ -78,7 +79,17 @@ function go(v, more = {}, how = 'push') {
   if (how) history[how + 'State'](where(), '');
   draw(); if (v !== 'signin') load();
 }
-addEventListener('popstate', e => { if (!signedIn()) return; quiet(); const s = e.state || { v: 'today', num: '', id: 0 }; go(['ready', 'photo', 'signin'].includes(s.v) && !(s.v === 'ready' && S.made) ? 'today' : s.v, { num: s.num, id: s.id }, ''); });
+addEventListener('popstate', e => { if (skip) { skip = false; return; } if (view.open) return view.close(); if (!signedIn()) return; quiet(); const s = e.state || { v: 'today', num: '', id: 0 }; go(['ready', 'photo', 'signin'].includes(s.v) && !(s.v === 'ready' && S.made) ? 'today' : s.v, { num: s.num, id: s.id }, ''); });
+/* ---------- a photo, full screen ---------- */
+let pics = [], pi = 0, opener = null, skip = false;
+function drawPic() {
+  const x = pics[pi], more = pics.length > 1;
+  view.innerHTML = `<button class="x" data-do="shut" aria-label="Close photo">×</button><img src="${esc(x.src)}" alt="${esc(x.alt)}"><div class="info"><p>${x.words}</p>${more ? `<div class="row"><button class="sec" data-do="turn" data-v="-1" ${pi ? '' : 'disabled'}>Previous</button><button class="sec" data-do="turn" data-v="1" ${pi < pics.length - 1 ? '' : 'disabled'}>Next</button></div>` : ''}</div>`;
+}
+const turnPic = d => { if (pics[pi + d]) { pi += d; drawPic(); } };
+view.addEventListener('keydown', e => { if (e.key === 'ArrowRight') turnPic(1); if (e.key === 'ArrowLeft') turnPic(-1); });
+{ let x0 = null; view.addEventListener('pointerdown', e => { x0 = e.isPrimary ? e.clientX : null; }); view.addEventListener('pointerup', e => { if (x0 !== null && !(visualViewport?.scale > 1.05) && Math.abs(e.clientX - x0) > 50) turnPic(e.clientX < x0 ? 1 : -1); x0 = null; }); view.addEventListener('pointercancel', () => { x0 = null; }); }
+view.addEventListener('close', () => { view.innerHTML = ''; opener?.focus({ preventScroll: true }); if (history.state?.pic) { skip = true; history.back(); } }); // the phone's Back button closes it too
 const again = async (...keys) => { await load(keys.length ? keys : undefined); };
 
 /* ---------- scanning ---------- */
@@ -162,7 +173,7 @@ const undoing = fn => async () => { await fn(); tell('Undone.'); };
 const DO = {
   back() { history.length > 1 && history.state && history.state.v !== 'today' ? history.back() : go('today', {}, 'replace'); },
   async undo() { const f = held; quiet(); if (f) { await f(); await again(); } },
-  async signout() { const s = await phone.subscribed().catch(() => null); if (s) await rpc('phone_off', { p_endpoint: s.endpoint }).catch(() => {}); await phone.unsubscribe(); await signOut(); for (const k in D) delete D[k]; S.scans = []; tell('You’re signed out.'); go('signin', {}, 'replace'); },
+  async signout() { const s = await phone.subscribed().catch(() => null); if (s) await rpc('phone_off', { p_endpoint: s.endpoint }).catch(() => {}); await phone.unsubscribe(); await signOut(); ben(false); for (const k in D) delete D[k]; S.scans = []; tell('You’re signed out.'); go('signin', {}, 'replace'); },
   peng(b) { go('penguins', { num: b.dataset.v }); },
   // today
   async older() { const l = await rpc('activity', { p_kind: S.feed || null, p_before: D.feed.at(-1).at }); D.feed.push(...l); D.feedMore = l.length === 30; draw(true); },
@@ -193,6 +204,9 @@ const DO = {
     else if (x.id) await rpc('unhide', { p_id: x.id });
     S.scans.splice(S.scans.indexOf(x), 1); drawJust(); camSay(x.failed ? 'Point the camera at a sticker' : `Undone for ${name(x)}`);
   },
+  // a photo, full screen
+  pic(b) { const l = [...m.querySelectorAll('[data-do=pic]')]; pics = l.map(x => ({ src: x.querySelector('img').src, alt: x.querySelector('img').alt, words: x.dataset.words ? esc(x.dataset.words) : '' })); pi = l.indexOf(b); opener = b; drawPic(); history.pushState({ ...where(), pic: true }, ''); view.showModal(); },
+  shut() { view.close(); }, turn(b) { turnPic(+b.dataset.v); },
   show(b) { map?.show(+b.dataset.id); $('#map').scrollIntoView({ block: 'center', behavior: 'smooth' }); },
   async spot(b) {
     const x = spotOf(b.dataset.id), v = b.dataset.v, r = await rpc('spot', { p_id: x.id, p_do: v });
@@ -270,6 +284,8 @@ document.addEventListener('change', async e => { const t = e.target, d = t.datas
 });
 
 /* ---------- starting, and opening from an alert ---------- */
+// tells the players' app to show Ben the way back here, even after his sign-in has run out
+const ben = on => { try { on ? localStorage.setItem('penguin-ben', '1') : localStorage.removeItem('penguin-ben'); } catch {} };
 function open(search) {
   const q = new URLSearchParams(search), num = /^\d{1,6}$/.test(q.get('see') || '') ? q.get('see').padStart(3, '0') : '';
   if (num) return go('penguins', { num }); const v = q.get('go'); quiet();
@@ -277,10 +293,12 @@ function open(search) {
   go(['report', 'inbox', 'scan', 'penguins', 'labels', 'styles', 'places', 'photos'].includes(v) ? v : 'today');
 }
 let first = location.search;
-function start() { history.replaceState({ v: 'today', num: '', id: 0 }, '', location.pathname); if (!signedIn()) { S.v = 'signin'; return draw(); } const q = first; first = ''; if (q) { S.v = 'today'; open(q); } else go('today', {}, 'replace'); if (queue.length) flush(); }
+function start() { const was = history.state; if (first || !was?.v) history.replaceState({ v: 'today', num: '', id: 0 }, '', location.pathname); if (!signedIn()) { S.v = 'signin'; return draw(); } const q = first; first = ''; ben(true); if (q) { S.v = 'today'; open(q); } else if (was?.v && !['ready', 'photo', 'make', 'signin'].includes(was.v)) go(was.v, { num: was.num, id: was.id }, 'replace'); else go('today', {}, 'replace'); if (queue.length) flush(); }
 navigator.serviceWorker?.addEventListener('message', e => { if (typeof e.data?.open === 'string' && signedIn()) open(e.data.open); });
 // fresh news when you come back to it
 let away = 0; document.addEventListener('visibilitychange', () => { if (document.hidden) away = Date.now(); else if (signedIn() && Date.now() - away > 30000 && ['today', 'inbox', 'report'].includes(S.v)) load(); });
+// Chrome on Android takes this page for part of the installed game, and would offer to rename that to Penguin admin. So there it's one app, with a button each way
+if (!/Android/.test(navigator.userAgent)) document.head.append(Object.assign(document.createElement('link'), { rel: 'manifest', href: 'app.webmanifest' }));
 drawStyles(); start();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 if (['localhost', '127.0.0.1'].includes(location.hostname)) window.test = { S, D, go, rpc, scanned, queue: () => queue, map: () => map };
