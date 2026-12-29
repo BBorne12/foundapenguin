@@ -159,7 +159,7 @@ h2.sec+.chips{margin-top:12px}
 .full .map{flex:1;height:auto;border-radius:0;margin:0}
 .full .tools{padding:14px 16px 12px;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
 .full .tools h1{font-size:25px;flex:1 1 100%}
-.full .chips{margin:0}
+.full .chips{margin:0}.full .tools .sub{flex:1 1 100%;margin:-8px 0 0;line-height:1.3}
 .map .tiles{position:absolute;inset:0;filter:invert(1) grayscale(1) sepia(1) hue-rotate(158deg) saturate(1.5) brightness(.95) contrast(.86);z-index:1}
 .map::after{content:"";position:absolute;inset:0;background:#0e3a4c;mix-blend-mode:screen;z-index:1;pointer-events:none}
 .map .tiles img{position:absolute;max-width:none;pointer-events:none}

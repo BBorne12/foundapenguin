@@ -55,8 +55,23 @@ function show(v, top = 0) {
 // the same screen again, keeping your place on it
 function again() { if (next) { S.toast = next; next = ''; } const views = Object.fromEntries(Object.entries(maps).map(([k, m]) => [k, m.view()])); render(app.scrollTop, views); }
 const WANT = { home: () => ['me', ...(S.who === 'fol' ? ['feed:fol', 'fols'] : ['feed:all'])], fols: () => ['me', 'fols'], spot: () => ['spot:' + S.spot], map: () => S.mapNum ? ['page:' + S.mapNum] : ['map', 'board'], find: () => ['find'], board: () => ['board', 'find', 'marks'], page: () => ['page:' + S.num], about: () => ['feed:all'], account: () => ['me'], edit: () => ['page:' + S.f.num], log: () => ['page:' + S.f.num] };
-const ask = () => (WANT[S.at]?.() || []).forEach(k => need(k));
+const ask = () => { (WANT[S.at]?.() || []).forEach(k => need(k)); if (S.at === 'map') reach(); };
+// how many countries and states they've been to, for the line above the map
+let reached = 0;
+const reach = () => { if (off() || Date.now() - reached < 6e4) return; reached = Date.now(); rpc('reach').then(v => { const old = kv.get('reach'); keep('reach', v); if (S.at === 'map' && (old?.countries !== v.countries || old?.states !== v.states)) again(); }).catch(() => { reached = 0; }); };
 
+// where the map opens: the part of the world the phone's clock is set to, as west, south, east, north. Nobody has to share where they are for this
+const PART = (() => {
+  let z = ''; try { z = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch {}
+  const NA = [-131, 5, -61, 62], SA = [-85, -56, -33, 14], EU = [-12, 34, 42, 64], AF = [-20, -36, 52, 38], ASIA = [68, -10, 148, 54], MID = [24, 10, 78, 45], OC = [112, -48, 180, 2];
+  if (/Honolulu|Hawaii|Alaska|Anchorage|Juneau|Sitka|Metlakatla|Yakutat|Nome|Adak|Aleutian/.test(z)) return [-162, 0, -68, 68];
+  if (/^(Brazil|Chile)\/|^America\/(Argentina|Buenos_Aires|Catamarca|Cordoba|Jujuy|Mendoza|Rosario|Araguaina|Asuncion|Bahia$|Belem|Boa_Vista|Bogota|Campo_Grande|Caracas|Cayenne|Coyhaique|Cuiaba|Eirunepe|Fortaleza|Guayaquil|Guyana|La_Paz|Lima|Maceio|Manaus|Montevideo|Noronha|Paramaribo|Porto_|Punta_Arenas|Recife|Rio_Branco|Santarem|Santiago|Sao_Paulo)|^Atlantic\/(Stanley|South_Georgia)/.test(z)) return SA;
+  if (/^(America|US|Canada|Mexico)\/|^Atlantic\/Bermuda/.test(z)) return NA;
+  if (/Istanbul|Dubai|Riyadh|Kuwait|Qatar|Bahrain|Aden|Muscat|Baghdad|Tehran|Jerusalem|Tel_Aviv|Gaza|Hebron|Beirut|Damascus|Amman|Nicosia|Famagusta|Baku|Tbilisi|Yerevan/.test(z)) return MID;
+  if (/^Africa\/|^Indian\/(Antananarivo|Comoro|Mahe|Mauritius|Mayotte|Reunion)|^Atlantic\/(Cape_Verde|St_Helena)/.test(z)) return AF;
+  return /^(Europe|Atlantic|Arctic)\//.test(z) ? EU : /^(Asia|Indian)\//.test(z) ? ASIA : /^(Australia|Pacific)\//.test(z) ? OC : [];
+})();
+let toured = false; // the first look at the map starts wide, to show they're everywhere, then moves in
 function mount(views) {
   Object.values(maps).forEach(m => m.stop()); maps = {};
   const put = (id, o) => { const e = $('#' + id); if (e) maps[id] = makeMap(e, { nameOf, card: popCard, detail: x => x, load: async () => {}, view: views[id], ...o }); return e; };
@@ -66,8 +81,9 @@ function mount(views) {
   if ($('#findmap')) { const l = hiddenNow(), e = put('findmap', { items: l, focus: S.pick, you: S.near && [S.near.lng, S.near.lat], fit: S.near ? l.slice(0, 3) : null }); if (!l.length) e.insertAdjacentHTML('beforeend', '<p class="pop plain">None were hidden in that time.</p>'); }
   if ($('#bigmap')) {
     const f = me().follows, items = S.mapNum ? stops(S.mapNum).map(at) : (kv.get('map') || []).filter(x => S.mapWho === 'all' || f.has(x[1])).map(([id, num, lng, lat]) => ({ id, num, ll: [lng, lat] })).reverse();
-    const e = put('bigmap', { items, single: !!S.mapNum, paths: S.paths || !!S.mapNum, focus: S.focus, detail: S.mapNum ? x => x : x => { const d = page(x.num) && stops(x.num).find(y => y.id === x.id); return d && at(d); }, load: n => need('page:' + n), you: S.here,
+    const e = put('bigmap', { items, single: !!S.mapNum, paths: S.paths || !!S.mapNum, focus: S.focus, detail: S.mapNum ? x => x : x => { const d = page(x.num) && stops(x.num).find(y => y.id === x.id); return d && at(d); }, load: n => need('page:' + n), you: S.here, start: S.mapNum ? null : PART, intro: !toured && !S.mapNum && S.mapWho === 'all',
       here: async () => { try { const p = await phone.locate(); return S.here = [p.lng, p.lat]; } catch (why) { flash(why === 'denied' ? 'Your phone isn’t sharing where you are. Turn on location for this game, then try again.' : 'Your phone couldn’t work out where you are. Try again somewhere more open.'); return null; } } });
+    if (items.length && !S.mapNum && S.mapWho === 'all') toured = true;
     if (!items.length) e.insertAdjacentHTML('beforeend', `<p class="pop plain">${S.mapWho === 'fol' && !f.size ? 'You’re not following anyone yet. Tap Follow on any penguin you like, and its travels will show up here.' : off() ? 'You’ll see the pins once you have signal.' : 'Loading…'}</p>`);
   }
   if ($('#cam') && !stopCamera) stopCamera = phone.watch($('#cam'), read, why => { const e = $('#camsay'); if (e) e.textContent = why === 'reader' ? 'The scanner couldn’t load. Check your signal, then come back to this page.' : 'The camera is off. Check that this app is allowed to use it.'; if ($('#own')) $('#own').open = true; }, () => { const e = $('#camsay'); if (e) e.textContent = 'Move back a little and hold still'; });
