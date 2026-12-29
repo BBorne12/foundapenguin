@@ -42,13 +42,13 @@ function drawBen() {
   if (!a) { a = Object.assign(document.createElement('a'), { id: 'ben' }); $('#net').before(a); }
   const one = S.at === 'page' && S.num; a.href = 'admin/' + (one ? '?see=' + S.num : ''); a.textContent = one ? `Open ${who(S.num).name || 'penguin ' + S.num} in admin` : 'Go to admin';
 }
-function show(v, top = 0) {
+function show(v, top = 0, views) {
   $('#flash')?.remove(); stopCamera?.(); stopCamera = null;
   if (S.at === 'install' && v !== 'install') clean();
   if (S.at === 'page' && (v !== 'page')) S.rm = '';
   if (v !== S.at) S.fols = [];
   S.at = v; S.toast = next; next = '';
-  render(top);
+  render(top, views);
   app.focus({ preventScroll: true });
   guard(); ask(); arrive(v);
 }
@@ -114,14 +114,15 @@ let wasOff = false;
 net.onchange = () => { if (off()) wasOff = true; quietly(); if (net.bad === '') { stale(); ask(); flush(); } };
 
 /* ---------- going somewhere, and coming back ---------- */
-const step = () => { S.trail.push({ at: S.at, f: S.f, num: S.num, all: S.all, mapNum: S.mapNum, focus: S.focus, spot: S.spot, top: app.scrollTop }); S.f = { ...S.f }; };
+const looking = () => Object.fromEntries(Object.entries(maps).map(([k, m]) => { const v = m.view(); return [k, v && { ...v, go: null }]; }));
+const step = () => { S.trail.push({ views: looking(), at: S.at, f: S.f, num: S.num, all: S.all, mapNum: S.mapNum, focus: S.focus, spot: S.spot, top: app.scrollTop }); S.f = { ...S.f }; };
 const go = v => { step(); show(v); };
 function back() {
   if ($('.view')) return shut();
   const p = S.trail.pop();
   if (!p) { if (S.at !== 'home') show('home'); return; }
   Object.assign(S, { num: p.num, all: p.all, mapNum: p.mapNum, focus: p.focus, spot: p.spot, rm: '' });
-  S.f = p.f; show(p.at, p.top);
+  S.f = p.f; show(p.at, p.top, p.views);
 }
 // the phone's own Back button does the same as ours
 let armed = false;
@@ -240,12 +241,14 @@ const SET = {
   // messages: S.f.why remembers which question brought them here
   msgs() { S.f = { why: 'msgs' }; }, nudge() { S.f = { num: S.me, why: 'nudge' }; },
   remind() { act.messages({ reminders: true }); say(`All set! ${both(held().filter(p => !p.buddy).map(p => N(p.num)))} will check in now and then.`); },
-  noNudge() { keep('noNudge', true); }, noFol() { keep('noFol', true); },
+  noNudge() { keep('noNudge', true); S.asked = true; }, noFol() { keep('noFol', true); },
   folPhone(n) { act.follow(n, true); return turnOn(); },
   async nudgePhone() { if (!await turnOn({ reminders: true, weekly: S.f.weekly })) return false; say(`All set! ${N(S.me)} will check in now and then.`); },
   async msgsOn() { if (!await turnOn({ reminders: held().some(p => !p.buddy) || undefined, weekly: S.f.weekly })) return false; S.f = { why: 'msgs' }; },
   async msgsReady() { if (!await turnOn()) return false; S.f = { why: 'msgs' }; },
   msgsOff() { act.messages({ way: 'off' }); forget('push'); phone.unsubscribe(); keep('noNudge', true); keep('noFol', true); S.f = { why: 'msgs' }; },
+  mailAgain() { const c = me().messages; act.messages({ way: 'email', email: c.email, num: held()[0]?.num, tz: phone.zone() }); say(off() ? 'We’ll send it once you’re back online.' : 'We’ve sent it again. It can take a minute.'); },
+  mailNew() { S.f = { why: 'home' }; }, mailNo() { act.messages({ way: 'off' }); keep('noNudge', true); keep('noFol', true); S.asked = true; say('OK, no emails. We’ve deleted your address.'); },
   askMail() { S.f.why ||= S.at; S.f.oops = ''; },
   wait() { S.f.why ||= S.at; S.f.wait = true; if (S.f.why === 'follow') act.follow(S.f.num, true); act.messages({ way: 'wait', ...asked(), tz: phone.zone() }); },
   mail(n) {

@@ -25,7 +25,7 @@ const ASK = {
     return s;
   },
 };
-const WANT = { today: ['home', 'feed'], report: ['reports'], done: ['reports'], inbox: ['letters'], letter: ['letters'], places: ['places'], photos: ['photos'], labels: ['home', 'styles'], styles: ['styles'], make: ['styles'] };
+const WANT = { today: ['home', 'feed', 'styles'], report: ['reports'], done: ['reports'], inbox: ['letters'], letter: ['letters'], places: ['places'], photos: ['photos'], labels: ['home', 'styles'], styles: ['styles'], make: ['styles'] };
 const wanted = () => S.v === 'scan' ? S.mode === 'map' ? ['hides', 'styles'] : ['styles'] : S.v === 'penguins' ? S.num ? ['page', 'styles'] : ['penguins', 'styles'] : WANT[S.v] || [];
 let turn = 0;
 async function load(keys = wanted()) {
@@ -174,6 +174,7 @@ const DO = {
   back() { history.length > 1 && history.state && history.state.v !== 'today' ? history.back() : go('today', {}, 'replace'); },
   async undo() { const f = held; quiet(); if (f) { await f(); await again(); } },
   async signout() { const s = await phone.subscribed().catch(() => null); if (s) await rpc('phone_off', { p_endpoint: s.endpoint }).catch(() => {}); await phone.unsubscribe(); await signOut(); ben(false); for (const k in D) delete D[k]; S.scans = []; tell('You’re signed out.'); go('signin', {}, 'replace'); },
+  skipplain(b) { let no = {}; try { no = JSON.parse(localStorage.getItem('penguin-skip')) || {}; } catch {} no[b.dataset.v] = b.dataset.at; localStorage.setItem('penguin-skip', JSON.stringify(no)); draw(true); },
   peng(b) { go('penguins', { num: b.dataset.v }); },
   // today
   async older() { const l = await rpc('activity', { p_kind: S.feed || null, p_before: D.feed.at(-1).at }); D.feed.push(...l); D.feedMore = l.length === 30; draw(true); },
@@ -275,6 +276,7 @@ document.addEventListener('change', async e => { const t = e.target, d = t.datas
   try {
     if (d.ch) { S[d.ch] = t.value; if (d.ch === 'style') camSay('Point the camera at a sticker'); }
     if (d.alert) { try { D.home.alerts = await rpc('alerts', { p_key: d.alert, p_on: t.checked }); } catch (x) { t.checked = !t.checked; throw x; } }
+    if (d.plain && t.value) { const num = d.plain, st = t.selectedOptions[0].textContent, r = await rpc('style', { p_num: num, p_style: t.value }); t.blur(); tell(`Penguin ${num} is ${esc(st)}.`, { undo: undoing(() => rpc('style', { p_num: num, p_style: r.was })) }); await again(); }
     if ('pst' in d) { const num = S.num, r = await rpc('style', { p_num: num, p_style: t.value || null }); t.blur(); tell('Style saved.', { undo: undoing(() => rpc('style', { p_num: num, p_style: r.was })) }); await again('page'); }
     if (t.id === 'one') { S.k.one = t.checked; S.k.adding = ''; draw(true); }
     if (d.area) { const k = S.k; if (t.value === '+') { k.adding = d.area; if (k.g) k.nc.c = k.g[d.area].seen; } else if (t.value) { k.pick[d.area] = t.value; k.adding = ''; } t.blur(); draw(true); }
